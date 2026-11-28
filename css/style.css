@@ -66,16 +66,17 @@ svg.ic { width: 22px; height: 22px; flex: none; display: block; }
   margin: 0 -16px; padding: 22px 16px 22px;
   background: linear-gradient(115deg, var(--red) 0 58%, transparent 58.2%), linear-gradient(115deg, var(--red-dark) 0 62%, var(--card) 62.2%);
 }
-.tagline { font: 40px/0.95 var(--display); letter-spacing: .5px; margin: 0; max-width: 64%; color: #fff; text-wrap: balance; }
-@media (min-width: 480px) { .tagline { font-size: 50px; } }
+.tagline { font: 44px/0.95 var(--display); letter-spacing: .5px; margin: 0; max-width: 64%; color: #fff; text-wrap: balance; }
+.hero-sub { margin: 10px 0 0; max-width: 58%; color: rgba(255, 255, 255, .88); font-size: 15px; font-weight: 600; line-height: 1.35; }
+@media (min-width: 480px) { .tagline { font-size: 54px; } .hero-sub { font-size: 16px; } }
 
 h2 { font: 26px/1.1 var(--display); letter-spacing: .6px; margin: 0 0 12px; }
 h3, .section-title { display: flex; align-items: center; gap: 8px; font: 21px/1 var(--display); letter-spacing: 1px; color: var(--muted); margin: 20px 0 10px; text-transform: none; }
 h3::before, .section-title::before { content: ""; width: 4px; height: 17px; background: var(--red); flex: none; }
 
 .card { background: var(--card); padding: 16px; }
-#screen-home > .card:not(.about) { background: transparent; padding: 0; }
-#screen-home > .card:not(.about) > h2 { display: none; } /* "Imposta la sfida": il blocco rosso fa già da titolo */
+.settings { background: transparent !important; padding: 0 !important; margin-top: 8px; }
+.settings-hint { margin: -4px 0 0; }
 .hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
 .pool { margin: 14px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--card); padding: 10px 12px; border-left: 4px solid var(--ok); font-weight: 700; color: var(--ok); }
 .pool.empty { color: var(--bad); border-left-color: var(--bad); }
@@ -120,13 +121,41 @@ h3::before, .section-title::before { content: ""; width: 4px; height: 17px; back
 .mode-text { display: flex; flex-direction: column; min-width: 0; }
 .mode-text strong { font: 25px/1 var(--display); letter-spacing: .5px; }
 .mode-text small { color: var(--muted); font-size: 14px; margin-top: 2px; }
-.mode-card:first-child { background: var(--text); color: var(--bg); }
-.mode-card:first-child:hover { background: #e6e9f0; }
-.mode-card:first-child .mode-icon { background: var(--red); color: #fff; }
-.mode-card:first-child small { color: #4b5568; }
+
+/* i due giochi principali: schede grandi con un'anteprima di come si gioca */
+.games { display: grid; gap: 6px; }
+@media (min-width: 440px) { .games { grid-template-columns: 1fr 1fr; } }
+.mode-card.game-card { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; min-height: 0; overflow: hidden; }
+.game-card::after { content: none; }
+.game-preview { display: grid; gap: 4px; padding: 14px 14px 12px; background: var(--bg-2); }
+.game-text { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 14px; flex: 1; }
+.game-text strong { font: 30px/1 var(--display); letter-spacing: .5px; }
+.game-text small { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.game-go { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--red); color: #fff; font: 24px/1 var(--display); letter-spacing: 1px; }
+.game-go::after { content: "›"; font-size: 30px; }
+.game-card:hover .game-go { background: #f2353b; }
+.game-new { outline: 2px solid var(--accent); outline-offset: -2px; }
+.game-new .game-go { background: var(--accent); color: var(--accent-ink); }
+.game-new:hover .game-go { background: #ffc93a; }
+.game-new:focus-visible { outline: 3px solid var(--text); outline-offset: -3px; }
+.new-tag { align-self: flex-start; margin-bottom: 4px; background: var(--accent); color: var(--accent-ink); font: 700 12px/1 "Source Sans 3", sans-serif; letter-spacing: 1px; text-transform: uppercase; padding: 5px 10px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+/* anteprima "carriera": tre righe come il tabellone vero */
+.pv-row { display: grid; grid-template-columns: 70px 1fr; min-height: 26px; background: var(--card); }
+.pv-yr { display: grid; place-items: center; background: var(--lg, var(--card-2)); font: 16px/1 var(--display); letter-spacing: .5px; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.pv-club { align-self: center; padding: 0 10px; font-size: 13px; font-weight: 700; }
+/* anteprima "Chi sono?": tre indizi con i punti che scendono */
+.pv-clue { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; min-height: 26px; background: var(--card); padding-right: 10px; }
+.pv-clue b { display: grid; place-items: center; align-self: stretch; background: var(--accent); color: var(--accent-ink); font: 16px/1 var(--display); }
+.pv-clue:nth-child(n+2) b { background: var(--card-2); color: var(--muted); }
+.pv-line { height: 7px; background: repeating-linear-gradient(90deg, var(--card-2) 0 14px, transparent 14px 18px); }
+.pv-clue em { font: 17px/1 var(--display); font-style: normal; color: var(--accent); letter-spacing: .5px; }
+.pv-clue:nth-child(n+2) em { color: var(--muted); }
 .badge { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); background: var(--accent); color: var(--accent-ink); width: 26px; height: 26px; display: grid; place-items: center; font-weight: 800; }
 
 /* ---------- partita: tabellone ---------- */
+.game-head h2 { margin: 16px 0 0; font-size: 32px; }
+.game-head .hint { margin-top: 2px; }
 .hud { display: flex; flex-wrap: wrap; margin-top: 14px; background: var(--card); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; font: 22px/1 var(--display); letter-spacing: .5px; font-variant-numeric: tabular-nums; border-right: 1px solid var(--line); }
 .pill:first-child { background: var(--red); border-right: 0; }
@@ -160,6 +189,15 @@ h3::before, .section-title::before { content: ""; width: 4px; height: 17px; back
 .clues small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 2px; }
 .clues li.locked { background: repeating-linear-gradient(135deg, var(--card) 0 10px, var(--bg-2) 10px 20px); color: var(--muted); border-left-color: var(--card-2); }
 .clues li.new { box-shadow: inset 0 0 0 2px var(--accent); animation: wipe .45s ease-out both; }
+.clues li.now { border-left-width: 5px; font-size: 17px; padding-block: 14px; }
+/* scala dei punti di Chi sono?: l'indizio in corso in oro, quelli passati spenti */
+.ladder { list-style: none; margin: 4px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ladder li { background: var(--card); padding: 7px 10px; display: flex; flex-direction: column; gap: 2px; }
+.ladder small { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.ladder b { font: 22px/1 var(--display); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.ladder li.now { background: var(--accent); color: var(--accent-ink); }
+.ladder li.now small { color: var(--accent-ink); }
+.ladder li.gone b { text-decoration: line-through; color: var(--muted); }
 .info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; }
 .info div { background: var(--card); padding: 8px 10px; border-top: 3px solid var(--blue); min-width: 0; }
 .info small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }

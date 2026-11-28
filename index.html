@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0f1c">
   <!-- titolo e descrizione vengono tradotti da app.js (chiavi seoTitle e seoDesc); questi sono quelli italiani -->
-  <title>Indovina il calciatore dalla carriera – Quiz calcio gratis | CareerKick</title>
-  <meta name="description" content="Quiz calcio gratis: indovina il calciatore dalla sua carriera, club dopo club. Oltre 5.000 giocatori di Serie A, Premier League, LaLiga e altri 7 campionati. Sfida del giorno, sopravvivenza e sfida 1v1.">
+  <title>Indovina il calciatore: quiz dalla carriera e Chi sono? | CareerKick</title>
+  <meta name="description" content="Quiz calcio gratis: indovina il calciatore dalla sua carriera, club dopo club, o con 3 indizi nel gioco Chi sono? Oltre 5.000 giocatori di Serie A, Premier League, LaLiga e altri 7 campionati. Sfida del giorno e sfida 1v1.">
   <!-- una versione per lingua con ?lang=. La pagina senza parametro (x-default) non mostra contenuti suoi:
        lo script qui sotto la manda subito alla versione nella lingua salvata o del browser. Prima la mostrava
        nella lingua del browser, così Google (browser inglese) la vedeva identica a ?lang=en e la sceglieva come
@@ -35,8 +35,8 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CareerKick">
   <meta property="og:url" content="https://careerkick.it/">
-  <meta property="og:title" content="Indovina il calciatore dalla carriera – CareerKick">
-  <meta property="og:description" content="Quiz calcio gratis: riconosci il calciatore dai club in cui ha giocato. Oltre 5.000 giocatori, sfida del giorno e sfida 1v1.">
+  <meta property="og:title" content="Indovina il calciatore: dalla carriera o con 3 indizi – CareerKick">
+  <meta property="og:description" content="Quiz calcio gratis: riconosci il calciatore dai club in cui ha giocato o da 3 indizi sulla sua carriera. Oltre 5.000 giocatori, sfida del giorno e sfida 1v1.">
   <meta property="og:image" content="https://careerkick.it/icons/icon-512.png">
   <meta name="twitter:card" content="summary">
   <script type="application/ld+json">
@@ -45,7 +45,7 @@
     "@type": "WebApplication",
     "name": "CareerKick",
     "url": "https://careerkick.it/",
-    "description": "Quiz calcio gratis: indovina il calciatore dalla sua carriera, club dopo club.",
+    "description": "Quiz calcio gratis: indovina il calciatore dalla sua carriera, club dopo club, o con 3 indizi nel gioco Chi sono?",
     "applicationCategory": "GameApplication",
     "genre": ["Quiz", "Calcio"],
     "operatingSystem": "Web",
@@ -78,10 +78,62 @@
       <section id="screen-home" class="screen active">
         <!-- i testi fissi in italiano servono a chi legge la pagina senza eseguire JavaScript (motori di ricerca, anteprime);
              app.js li sostituisce con quelli della lingua scelta -->
-        <div class="hero"><h1 class="tagline" data-i18n="tagline">Indovina il calciatore dal suo percorso in carriera</h1></div>
+        <div class="hero">
+          <h1 class="tagline" data-i18n="tagline">Indovina il calciatore</h1>
+          <p class="hero-sub" data-i18n="heroSub">Dalla sua carriera, club dopo club, o con 3 indizi in Chi sono?</p>
+        </div>
 
-        <div class="card">
-          <h2 data-i18n="setupTitle"></h2>
+        <!-- i due giochi: grandi e con un'anteprima di come si gioca, così si capisce la differenza prima di entrare -->
+        <h2 class="section-title" data-i18n="chooseGame">Scegli il gioco</h2>
+        <div class="games">
+          <button class="mode-card game-card" data-mode="classic">
+            <span class="game-preview" aria-hidden="true">
+              <span class="pv-row"><span class="pv-yr" style="--lg: var(--SA)">2009–14</span><span class="pv-club">Juventus</span></span>
+              <span class="pv-row"><span class="pv-yr" style="--lg: var(--PL)">2014–18</span><span class="pv-club">???</span></span>
+              <span class="pv-row"><span class="pv-yr">····</span><span class="pv-club">???</span></span>
+            </span>
+            <span class="game-text">
+              <strong data-i18n="gameCareer">Indovina dalla carriera</strong>
+              <small data-i18n="gameCareerDesc">Guarda i club in cui ha giocato e scrivi chi è. Ogni errore svela un nuovo indizio.</small>
+            </span>
+            <span class="game-go" data-i18n="play">Gioca</span>
+          </button>
+          <button class="mode-card game-card game-new" data-mode="whoami">
+            <span class="game-preview" aria-hidden="true">
+              <span class="pv-clue"><b>1</b><span class="pv-line"></span><em>100</em></span>
+              <span class="pv-clue"><b>2</b><span class="pv-line"></span><em>60</em></span>
+              <span class="pv-clue"><b>3</b><span class="pv-line"></span><em>30</em></span>
+            </span>
+            <span class="game-text">
+              <span class="new-tag" data-i18n="newTag">Nuovo</span>
+              <strong data-i18n="modeWhoami">Chi sono?</strong>
+              <small data-i18n="gameWhoamiDesc">Il giocatore parla di sé in 3 indizi, dal più difficile al più facile. Prima indovini, più punti fai.</small>
+            </span>
+            <span class="game-go" data-i18n="play">Gioca</span>
+          </button>
+        </div>
+
+        <h2 class="section-title" data-i18n="otherModes">Altre sfide con la carriera</h2>
+        <div class="modes">
+          <button class="mode-card" data-mode="daily">
+            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+            <span class="mode-text"><strong data-i18n="modeDaily">Sfida del giorno</strong><small data-i18n="modeDailyDesc">Lo stesso giocatore per tutti, ogni giorno</small></span>
+            <span class="badge" id="dailyBadge" hidden>✓</span>
+          </button>
+          <button class="mode-card" data-mode="survival">
+            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg></span>
+            <span class="mode-text"><strong data-i18n="modeSurvival">Sopravvivenza</strong><small data-i18n="modeSurvivalDesc">3 vite e tempo limitato: quanti ne indovini?</small></span>
+          </button>
+          <button class="mode-card" data-mode="duel">
+            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span>
+            <span class="mode-text"><strong data-i18n="modeDuel">Sfida 1v1</strong><small data-i18n="modeDuelDesc">Contro un amico online: chi fa più punti nel tempo limite?</small></span>
+          </button>
+        </div>
+
+        <!-- impostazioni dopo i giochi: valgono per tutti e due, e chi vuole solo giocare non deve passarci prima -->
+        <div class="card settings">
+          <h2 class="section-title" data-i18n="setupTitle">Imposta la sfida</h2>
+          <p class="hint settings-hint" data-i18n="setupHint">Valgono per tutti i giochi tranne la sfida del giorno.</p>
 
           <h3 data-i18n="difficulty"></h3>
           <div class="segmented" id="diffSeg">
@@ -102,35 +154,10 @@
           <p class="pool" id="poolInfo"></p>
         </div>
 
-        <h2 class="section-title" data-i18n="modes">Modalità</h2>
-        <div class="modes">
-          <button class="mode-card" data-mode="classic">
-            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
-            <span class="mode-text"><strong data-i18n="modeClassic">Partita singola</strong><small data-i18n="modeClassicDesc">Un giocatore, indizi progressivi</small></span>
-          </button>
-          <button class="mode-card" data-mode="whoami">
-            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></span>
-            <span class="mode-text"><strong data-i18n="modeWhoami">Chi sono?</strong><small data-i18n="modeWhoamiDesc">3 indizi sulla carriera: prima indovini, più punti fai</small></span>
-          </button>
-          <button class="mode-card" data-mode="daily">
-            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-            <span class="mode-text"><strong data-i18n="modeDaily">Sfida del giorno</strong><small data-i18n="modeDailyDesc">Lo stesso giocatore per tutti, ogni giorno</small></span>
-            <span class="badge" id="dailyBadge" hidden>✓</span>
-          </button>
-          <button class="mode-card" data-mode="survival">
-            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg></span>
-            <span class="mode-text"><strong data-i18n="modeSurvival">Sopravvivenza</strong><small data-i18n="modeSurvivalDesc">3 vite e tempo limitato: quanti ne indovini?</small></span>
-          </button>
-          <button class="mode-card" data-mode="duel">
-            <span class="mode-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span>
-            <span class="mode-text"><strong data-i18n="modeDuel">Sfida 1v1</strong><small data-i18n="modeDuelDesc">Contro un amico online: chi fa più punti nel tempo limite?</small></span>
-          </button>
-        </div>
-
         <!-- come si gioca: spiega il gioco a chi arriva dalla ricerca e dà ai motori di ricerca un testo da leggere -->
         <section class="card about">
           <h2 data-i18n="aboutTitle">Come si gioca</h2>
-          <p data-i18n="aboutText">CareerKick è un quiz di calcio gratis: vedi la carriera di un calciatore, club dopo club con gli anni, e devi indovinare chi è. Ogni tentativo sbagliato svela un nuovo indizio: un altro club, la nazionalità, il ruolo, l'anno di nascita.</p>
+          <p data-i18n="aboutText">CareerKick è un quiz di calcio gratis con due giochi. In Indovina dalla carriera vedi i club di un calciatore, con gli anni, e devi dire chi è: ogni tentativo sbagliato svela un nuovo indizio. In Chi sono? il calciatore si descrive in 3 indizi, dal più difficile al più facile, e prima lo indovini più punti fai.</p>
           <p data-i18n="aboutText2">Ci sono oltre 5.000 giocatori dal 1995 a oggi, presi da Serie A, Premier League, LaLiga, Bundesliga, Ligue 1, Primeira Liga, Eredivisie e dai campionati di Belgio, Svizzera e Grecia. Scegli la difficoltà e i campionati, poi gioca da solo, alla sfida del giorno o contro un amico.</p>
           <details>
             <summary data-i18n="faq1q">È gratis?</summary>
@@ -139,6 +166,10 @@
           <details>
             <summary data-i18n="faq2q">Ogni quanto si aggiornano i giocatori?</summary>
             <p data-i18n="faq2a">Dopo ogni sessione di calciomercato, in estate e a gennaio, così le carriere includono gli ultimi trasferimenti.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq4q">Come funziona Chi sono?</summary>
+            <p data-i18n="faq4a">Il calciatore si presenta con 3 indizi presi dalla sua carriera: prima i numeri, poi ruolo, nazionalità e paesi in cui ha giocato, infine i club. Indovinando al primo indizio prendi 100 punti, al secondo 60, al terzo 30.</p>
           </details>
           <details>
             <summary data-i18n="faq3q">Come funziona la sfida 1v1?</summary>
@@ -193,8 +224,12 @@
 
       <!-- GAME -->
       <section id="screen-game" class="screen">
+        <div class="game-head">
+          <h2 id="gameTitle"></h2>
+          <p class="hint" id="gameHint"></p>
+        </div>
         <div class="hud" id="hud"></div>
-        <h2 class="section-title" id="cluesTitle" data-i18n="modeWhoami" hidden></h2>
+        <ol class="ladder" id="ladder" hidden></ol>
         <ol class="clues" id="clues" hidden></ol>
         <h2 class="section-title" id="careerTitle" data-i18n="career"></h2>
         <ol class="career" id="career"></ol>

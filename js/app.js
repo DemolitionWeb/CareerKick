@@ -66,6 +66,7 @@
   // 1) solo numeri (club, paesi, anni, l'esperienza migliore in un club), 2) ruolo, nazionalità, anno di nascita
   // e paesi in cui ha giocato, 3) il club dove è rimasto più a lungo e un altro. Prima si indovina, più punti.
   const WHOAMI_PTS = [100, 60, 30];
+  const GAME_TITLES = { classic: "gameCareer", whoami: "modeWhoami", daily: "modeDaily", survival: "modeSurvival", duel: "modeDuel" };
   const CUR_YEAR = new Date().getFullYear();
   // il paese dei club è in js/club-countries.js: senza quel file gli indizi restano validi, solo senza i paesi
   const countryOf = (id) => (typeof CLUB_COUNTRY !== "undefined" && CLUB_COUNTRY[id]) || null;
@@ -392,14 +393,24 @@
     const showAll = g.roundOver;
     // in "Chi sono?" la carriera resta nascosta fino alla fine del round, quando compare come soluzione
     const who = g.mode === "whoami";
-    $("#cluesTitle").hidden = $("#clues").hidden = !who;
+    // in alto il nome del gioco e, finché si gioca, una riga su come funziona
+    $("#gameTitle").textContent = t(GAME_TITLES[g.mode]);
+    $("#gameHint").textContent = t(who ? "hintWhoami" : "hintCareer");
+    $("#gameHint").hidden = showAll;
+    $("#clues").hidden = !who;
+    $("#ladder").hidden = !who || showAll;
     $("#careerTitle").hidden = $("#career").hidden = $("#info").hidden = who && !showAll;
     if (who) {
+      // scala dei punti: quanto vale indovinare adesso e quanto valevano gli indizi già passati
+      $("#ladder").innerHTML = WHOAMI_PTS.map((v, i) => {
+        const state = i < g.revealed - 1 ? "gone" : i === g.revealed - 1 ? "now" : "";
+        return `<li class="${state}"><small>${esc(t("clue", { n: i + 1 }))}</small><b>${esc(t("ptsShort", { n: v * d.mult }))}</b></li>`;
+      }).join("");
       $("#clues").innerHTML = whoamiClues(p).map((text, i) => {
         const label = `<small>${esc(t("clue", { n: i + 1 }))}</small>`;
         if (i >= g.revealed && !showAll) return `<li class="locked">${label}${IC.lock}</li>`;
-        const fresh = !showAll && g.prevRevealed && i === g.revealed - 1 ? "new" : "";
-        return `<li class="${fresh}">${label}<span>${esc(text)}</span></li>`;
+        const cls = [!showAll && g.prevRevealed && i === g.revealed - 1 ? "new" : "", !showAll && i === g.revealed - 1 ? "now" : ""].join(" ").trim();
+        return `<li class="${cls}">${label}<span>${esc(text)}</span></li>`;
       }).join("");
     }
     const clubsShown = showAll ? p.c.length : Math.min(g.revealed, p.c.length);
