@@ -81,6 +81,9 @@
     const open = last.to == null && (last.from >= CUR_YEAR - 4 || p.b >= CUR_YEAR - 36);
     const stop = (s) => s.to ?? (s === last && open ? CUR_YEAR : s.from + 1);
     const span = (from, to, isOpen) => (to == null ? `${from}–${isOpen ? t("today") : ""}` : to === from ? `${from}` : `${from}–${to}`);
+    // anno di uscita da mostrare: resta vuoto ("a oggi") solo per l'ultimo periodo ancora aperto; se l'uscita è ignota
+    // (spesso giocatori ritirati) vale l'anno di arrivo, altrimenti l'indizio mostrerebbe "2006–" senza fine
+    const shownTo = (s) => s.to ?? (s === last && open ? null : s.from);
 
     // per club: anni e presenze sommati sui vari periodi; un ritorno conta come periodo nuovo solo dopo un distacco
     // (prestito e riscatto di seguito restano un periodo unico)
@@ -91,7 +94,7 @@
       k.lastTo = Math.max(k.lastTo, stop(s));
       k.apps += s.apps || 0;
       k.years += Math.max(stop(s) - s.from, 0.5);
-      k.to = s === last && s.to == null ? null : Math.max(k.to ?? 0, s.to ?? s.from);
+      k.to = shownTo(s) == null ? null : Math.max(k.to ?? 0, shownTo(s));
       byClub.set(s.id, k);
     }
     const clubs = [...byClub.values()];
@@ -112,7 +115,7 @@
       : countries.length > 1 ? t("wCareerCountries", { n: clubs.length, c: countries.length, span: career })
       : t("wCareer", { n: clubs.length, span: career });
     if (best) {
-      const v = { g: best.goals, a: best.apps, span: span(best.from, best.to, best === last && open) };
+      const v = { g: best.goals, a: best.apps, span: span(best.from, shownTo(best), best === last && open) };
       c1 += " " + (scorer ? t("wBestGoals", v) : p.pos !== "GK" && best.goals >= 2 ? t("wBestAppsGoals", v) : t("wBestApps", v));
     }
 
