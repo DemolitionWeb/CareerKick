@@ -338,6 +338,8 @@
   }
   function applyI18n() {
     document.documentElement.lang = settings.lang;
+    // il Worker legge questo cookie per mandare chi apre careerkick.it/ alla lingua scelta (solo la lingua, nient'altro)
+    try { document.cookie = "ck_lang=" + settings.lang + "; Path=/; Max-Age=31536000; SameSite=Lax; Secure"; } catch (e) { /* ignora */ }
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     document.title = t("seoTitle");
     document.querySelector('meta[name="description"]').content = t("seoDesc");
