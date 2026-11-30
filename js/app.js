@@ -36,6 +36,15 @@
   const saveSettings = () => store.set("settings", settings);
   const saveStats = () => store.set("stats", stats);
 
+  // le chiavi degli indizi di "Chi sono?" hanno più varianti (un array): ne sceglie una con il generatore del giocatore.
+  // rnd() si chiama sempre una volta, così in ogni lingua esce la stessa variante; max limita le varianti usabili
+  function tPick(k, rnd, vars, max) {
+    const all = (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || [k];
+    const arr = Array.isArray(all) ? all.slice(0, max || all.length) : [all];
+    let s = arr[Math.floor(rnd() * arr.length)];
+    if (vars) for (const v in vars) s = s.split("{" + v + "}").join(vars[v]);
+    return s;
+  }
   function t(k, vars) {
     let s = (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || k;
     if (vars) for (const v in vars) s = s.replace("{" + v + "}", vars[v]);
@@ -62,9 +71,11 @@
   }
 
   // ---------- CHI SONO? ----------
-  // Tre indizi scritti a partire dalla carriera, dal più difficile al più facile:
-  // 1) solo numeri (club, paesi, anni, l'esperienza migliore in un club), 2) ruolo, nazionalità, anno di nascita
-  // e paesi in cui ha giocato, 3) il club dove è rimasto più a lungo e un altro. Prima si indovina, più punti.
+  // Tre indizi scritti a partire dalla carriera, in prima persona e con il tono di un enigmista, dal più difficile al più facile:
+  // 1) un piccolo enigma di numeri (squadre, anni, periodo migliore e un dettaglio: paesi, esordio, carriera aperta),
+  // 2) ruolo detto a parole, nazionalità, anno e paesi in cui ha giocato, 3) il club dove è rimasto più a lungo e un altro.
+  // Ogni frase ha più varianti: ogni giocatore ha sempre le stesse (seme dal suo id), giocatori diversi frasi diverse.
+  // Nessuna frase afferma qualcosa che i dati non dicono, e i nomi dei club stanno dopo i due punti, senza articoli.
   const WHOAMI_PTS = [100, 60, 30];
   const GAME_TITLES = { classic: "gameCareer", whoami: "modeWhoami", grid: "modeGrid", daily: "modeDaily", survival: "modeSurvival", duel: "modeDuel" };
   const CUR_YEAR = new Date().getFullYear();
@@ -101,39 +112,56 @@
     const countries = [...new Set(st.map((s) => countryOf(s.id)).filter(Boolean))];
     const first = Math.min(...st.map((s) => s.from));
     const end = Math.max(...st.map((s) => s.to ?? s.from));
-    const career = open ? span(first, null, true) : span(first, end);
+    const rnd = mulberry32(hash("whoami-" + p.q));
+    const years = Math.max(1, (open ? CUR_YEAR : end) - first), n = clubs.length, c = countries.length;
+    const yearsOf = (s) => t(s.to == null ? "whenFrom" : s.to === s.from ? "whenIn" : "whenRange", { a: s.from, b: s.to });
 
-    // 1) difficile: l'esperienza con più gol per attaccanti e centrocampisti (se almeno 10), altrimenti quella con più presenze.
+    // 1) difficile: il percorso, il periodo migliore, e uno tra paesi, età d'esordio e carriera ancora aperta
+    const c1 = [];
+    // con 2 squadre la terza variante ("ho cambiato aria 1 volte") non suona: si usano solo le prime due
+    c1.push(n === 1 ? tPick("e1One", rnd, { y: years }) : tPick("e1Many", rnd, { n, y: years, m: n - 1 }, n === 2 ? 2 : 0));
     // Più gol che presenze è un errore di Wikidata (Amanatidis: 189 gol in 140 presenze): quel periodo non si usa
     const withStats = st.filter((s) => s.apps > 0 && !(s.goals > s.apps));
-    const pick = (better) => withStats.reduce((a, s) => (!a || better(s, a) ? s : a), null);
-    const mostApps = pick((s, a) => s.apps > a.apps);
-    const mostGoals = pick((s, a) => s.goals > a.goals || (s.goals === a.goals && s.apps > a.apps));
+    const pickBest = (better) => withStats.reduce((a, s) => (!a || better(s, a) ? s : a), null);
+    const mostApps = pickBest((s, a) => s.apps > a.apps);
+    const mostGoals = pickBest((s, a) => s.goals > a.goals || (s.goals === a.goals && s.apps > a.apps));
     const scorer = p.pos !== "GK" && p.pos !== "DF" && mostGoals && mostGoals.goals >= 10;
     const best = scorer ? mostGoals : mostApps;
-    let c1 = clubs.length === 1 ? t("wCareerOne", { span: career })
-      : countries.length > 1 ? t("wCareerCountries", { n: clubs.length, c: countries.length, span: career })
-      : t("wCareer", { n: clubs.length, span: career });
-    if (best) {
-      const v = { g: best.goals, a: best.apps, span: span(best.from, shownTo(best), best === last && open) };
-      c1 += " " + (scorer ? t("wBestGoals", v) : p.pos !== "GK" && best.goals >= 2 ? t("wBestAppsGoals", v) : t("wBestApps", v));
+    if (best && best.apps >= 20) { // con meno di 20 presenze il "periodo migliore" non dice nulla
+      const v = { g: best.goals, a: best.apps, when: yearsOf({ from: best.from, to: shownTo(best) }) };
+      const ratio = best.apps / best.goals;
+      if (scorer && ratio >= 1.5 && ratio <= 5) c1.push(tPick("e1Rate", rnd, { ...v, r: ratio.toLocaleString(settings.lang, { maximumFractionDigits: 1 }) }));
+      else if (scorer) c1.push(tPick("e1Goals", rnd, v));
+      else if (p.pos === "GK") c1.push(tPick("e1Keeper", rnd, v));
+      else c1.push(tPick("e1Apps", rnd, v));
     }
+    const extra = [];
+    if (c > 1) extra.push(["e1Countries", { c }]);
+    const debut = first - p.b;
+    if (debut >= 15 && debut <= 20) extra.push(["e1Debut", { d: debut }]);
+    if (open) extra.push(["e1Open", {}]);
+    if (extra.length) { const [k, v] = extra[Math.floor(rnd() * extra.length)]; c1.push(tPick(k, rnd, v)); }
 
-    // 2) medio
-    let c2 = `${t(p.pos)} · ${natName(p.nat)} · ${t("born")} ${p.b}.`;
-    if (countries.length === 1 && countries[0] === p.nat) c2 += " " + t("wHomeOnly");
-    else if (countries.length) c2 += " " + t("wCountries", { list: listFmt(countries.map(natName)) });
+    // 2) medio: il ruolo a parole, nazionalità e anno, poi i paesi. "Casa" è il paese della nazionalità;
+    // per chi su Wikidata ha "Regno Unito" vale ogni nazione britannica
+    const isHome = (x) => x === p.nat || (p.nat === "GB" && ["ENG", "SCO", "WAL", "NIR"].includes(x));
+    const abroad = countries.filter((x) => !isHome(x));
+    const pos = settings.lang === "de" ? t(p.pos) : t(p.pos).toLowerCase(); // in tedesco i nomi restano maiuscoli
+    let c2 = tPick("e2Id", rnd, { posLine: tPick("e2Pos" + p.pos, rnd), pos, nat: natName(p.nat), b: p.b });
+    if (c && !countries.some(isHome)) c2 += " " + tPick("e2NoHome", rnd, { list: listFmt(countries.map(natName)) });
+    else if (c && !abroad.length) c2 += " " + tPick("e2Never", rnd);
+    else if (abroad.length) c2 += " " + tPick("e2Abroad", rnd, { list: listFmt(abroad.map(natName)) });
 
     // 3) facile: il club dove è rimasto più a lungo, poi quello con più presenze tra gli altri
     const ranked = clubs.slice().sort((a, b) => b.years - a.years || b.apps - a.apps);
     const main = ranked[0];
-    const mainSpan = span(main.from, main.to, main.to == null && open);
-    let c3 = clubs.length === 1 ? t("wOnlyClub", { club: clubName(main.id), span: mainSpan })
-      : main.spells > 1 ? t("wLongestBack", { club: clubName(main.id), n: main.spells, span: mainSpan })
-      : t("wLongest", { club: clubName(main.id), span: mainSpan });
+    const mv = { club: clubName(main.id), span: span(main.from, main.to, main.to == null && open), n: main.spells, y: Math.max(1, Math.round(main.years)) };
+    let c3 = n === 1 ? tPick("e3One", rnd, mv)
+      : main.spells > 1 ? tPick("e3Back", rnd, mv)
+      : tPick(mv.y === 1 ? "e3Home1" : "e3Home", rnd, mv);
     const other = ranked.slice(1).sort((a, b) => b.apps - a.apps || b.years - a.years)[0];
-    if (other) c3 += " " + t("wAlso", { club: clubName(other.id) });
-    return [c1, c2, c3];
+    if (other) c3 += " " + tPick("e3Also", rnd, { club: clubName(other.id) });
+    return [c1.join(" "), c2, c3];
   }
 
   // ---------- GRIGLIA ----------
