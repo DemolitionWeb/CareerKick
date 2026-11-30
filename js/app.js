@@ -66,7 +66,7 @@
   // 1) solo numeri (club, paesi, anni, l'esperienza migliore in un club), 2) ruolo, nazionalità, anno di nascita
   // e paesi in cui ha giocato, 3) il club dove è rimasto più a lungo e un altro. Prima si indovina, più punti.
   const WHOAMI_PTS = [100, 60, 30];
-  const GAME_TITLES = { classic: "gameCareer", whoami: "modeWhoami", daily: "modeDaily", survival: "modeSurvival", duel: "modeDuel" };
+  const GAME_TITLES = { classic: "gameCareer", whoami: "modeWhoami", grid: "modeGrid", daily: "modeDaily", survival: "modeSurvival", duel: "modeDuel" };
   const CUR_YEAR = new Date().getFullYear();
   // il paese dei club è in js/club-countries.js: senza quel file gli indizi restano validi, solo senza i paesi
   const countryOf = (id) => (typeof CLUB_COUNTRY !== "undefined" && CLUB_COUNTRY[id]) || null;
@@ -134,6 +134,107 @@
     const other = ranked.slice(1).sort((a, b) => b.apps - a.apps || b.years - a.years)[0];
     if (other) c3 += " " + t("wAlso", { club: clubName(other.id) });
     return [c1, c2, c3];
+  }
+
+  // ---------- GRIGLIA ----------
+  // Griglia 3×3 del giorno, uguale per tutti: righe = 3 club, colonne = 3 criteri (altri club, nazionalità,
+  // campionato, ruolo, età, carriera). In ogni casella un calciatore che rispetta riga e colonna: un solo
+  // tentativo per casella e ogni giocatore una volta sola. La griglia dipende solo dalla data e dai dati:
+  // ogni casella ha da 2 a 40 risposte giuste, almeno una di un giocatore noto, e 9 giocatori diversi la
+  // completano. La rarità (quanti hanno scelto lo stesso giocatore) arriva dal Worker delle statistiche:
+  // senza, il gioco funziona lo stesso e la rarità resta "—".
+  const GRID = { min: 2, max: 40, famous: 1, rowClubs: 40, tries: 3000, pts: 100 };
+  const BY_Q = new Map(PLAYERS.map((p) => [p.q, p]));
+  let gridBaseCache = null;
+  function gridBase() {
+    if (gridBaseCache) return gridBaseCache;
+    const clubsOf = new Map(PLAYERS.map((p) => [p, new Set(p.c.map((x) => x[0]))]));
+    const famous = new Map();
+    PLAYERS.forEach((p) => { if (p.tier <= 2) clubsOf.get(p).forEach((id) => famous.set(id, (famous.get(id) || 0) + 1)); });
+    // ordinamenti con confronti completi (a parità, l'id): la griglia deve uscire identica in ogni browser
+    const bigClubs = [...famous.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, GRID.rowClubs).map(([id]) => id);
+    const natCount = {};
+    PLAYERS.forEach((p) => { if (p.nat) natCount[p.nat] = (natCount[p.nat] || 0) + 1; });
+    const nats = Object.entries(natCount).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 14).map(([n]) => n);
+    const other = [
+      ...nats.map((n) => ({ type: "nat", v: n })),
+      ...LEAGUES.map((l) => ({ type: "league", v: l })),
+      { type: "pos", v: "GK" }, { type: "pos", v: "DF" }, { type: "pos", v: "FW" },
+      { type: "age", v: "from1995" }, { type: "age", v: "before1980" },
+      { type: "career", v: "clubs10" }, { type: "career", v: "goals50" }
+    ];
+    gridBaseCache = { clubsOf, bigClubs, other };
+    return gridBaseCache;
+  }
+  function critTest(c, p) {
+    switch (c.type) {
+      case "club": return gridBase().clubsOf.get(p).has(c.v);
+      case "nat": return p.nat === c.v;
+      case "league": return p.c.some((x) => x[1] === c.v);
+      case "pos": return p.pos === c.v;
+      case "age": return c.v === "from1995" ? p.b >= 1995 : p.b < 1980;
+      // più gol che presenze è un errore di Wikidata: quel periodo non conta
+      case "career": return c.v === "clubs10" ? gridBase().clubsOf.get(p).size >= 10 : p.c.some((x) => x[5] >= 50 && !(x[5] > x[4]));
+    }
+    return false;
+  }
+  function critLabel(c) {
+    switch (c.type) {
+      case "club": return { kind: "", text: clubName(c.v) };
+      case "nat": return { kind: t("nationality"), text: natName(c.v) };
+      case "league": return { kind: t("gridPlayedIn"), text: LEAGUE_NAMES[c.v] };
+      case "pos": return { kind: t("position"), text: t(c.v) };
+      case "age": return { kind: t("gridBorn"), text: c.v === "from1995" ? t("gridFrom", { y: 1995 }) : t("gridBefore", { y: 1980 }) };
+      case "career": return { kind: t("gridCareer"), text: t(c.v === "clubs10" ? "gridClubs10" : "gridGoals50") };
+    }
+    return { kind: "", text: "" };
+  }
+  // esistono 9 giocatori diversi, uno per casella? (le caselle con meno risposte per prime)
+  function gridMatching(cells) {
+    const order = cells.map((x, i) => i).sort((a, b) => cells[a].length - cells[b].length);
+    const used = new Set();
+    const go = (k) => {
+      if (k === order.length) return true;
+      for (const p of cells[order[k]]) {
+        if (used.has(p)) continue;
+        used.add(p);
+        if (go(k + 1)) return true;
+        used.delete(p);
+      }
+      return false;
+    };
+    return go(0);
+  }
+  const gridCache = new Map();
+  function gridFor(day) {
+    if (gridCache.has(day)) return gridCache.get(day);
+    const base = gridBase(), rnd = mulberry32(hash("griglia-" + day));
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    let found = null;
+    for (let attempt = 0; attempt < GRID.tries && !found; attempt++) {
+      const rows = [];
+      while (rows.length < 3) { const id = pick(base.bigClubs); if (!rows.includes(id)) rows.push(id); }
+      // colonne: 1 o 2 club, il resto da criteri di tipo diverso tra loro
+      const nClub = rnd() < 0.5 ? 1 : 2, cols = [];
+      while (cols.filter((c) => c.type === "club").length < nClub) {
+        const id = pick(base.bigClubs);
+        if (!rows.includes(id) && !cols.some((c) => c.v === id)) cols.push({ type: "club", v: id });
+      }
+      while (cols.length < 3) { const c = pick(base.other); if (!cols.some((x) => x.type === c.type)) cols.push(c); }
+      shuffle(cols, rnd);
+      const rowCrit = rows.map((id) => ({ type: "club", v: id }));
+      const cells = [];
+      fill: for (const r of rowCrit) {
+        for (const c of cols) {
+          const sol = PLAYERS.filter((p) => critTest(r, p) && critTest(c, p));
+          if (sol.length < GRID.min || sol.length > GRID.max || sol.filter((p) => p.tier <= 2).length < GRID.famous) break fill;
+          cells.push(sol);
+        }
+      }
+      if (cells.length === 9 && gridMatching(cells)) found = { day, rows: rowCrit, cols, cells };
+    }
+    gridCache.set(day, found);
+    return found;
   }
 
   function norm(s) {
@@ -253,6 +354,7 @@
     else { info.textContent = n ? t("pool", { n }) : t("poolEmpty"); info.classList.toggle("empty", !n); }
 
     $("#dailyBadge").hidden = !store.get("daily_" + todayKey(), null);
+    $("#gridBadge").hidden = !(store.get("grid_" + todayKey(), null) || {}).done;
   }
 
   // ---------- GAME ----------
@@ -261,6 +363,7 @@
 
   function startGame(mode) {
     stopTimer();
+    if (mode === "grid") { startGrid(); return; }
     const diffKey = mode === "daily" ? "medium" : settings.difficulty;
     let queue;
     if (mode === "daily") {
@@ -311,6 +414,7 @@
 
   function submitGuess(p) {
     if (!game || game.roundOver) return;
+    if (game.mode === "grid") { gridGuess(p); return; }
     if (game.wrongs.includes(p)) { toast(t("already")); return; }
     if (p === game.target) { endRound(true); return; }
     game.wrongs.push(p); game.marks.push("wrong");
@@ -329,6 +433,7 @@
   }
 
   function endRound(win, reason) {
+    if (game.mode === "grid") { gridEnd(); return; }
     game.roundOver = true; game.win = win; game.reason = reason;
     stopTimer();
     if (win) {
@@ -372,8 +477,9 @@
 
   function renderHud() {
     const g = game, pills = [];
-    pills.push(`<span class="pill">${esc(t(g.diffKey))}</span>`);
-    if (!g.roundOver) pills.push(`<span class="pill">${esc(t("attempts"))}: ${g.attemptsLeft}</span>`);
+    pills.push(`<span class="pill">${esc(g.mode === "grid" ? gridDayLabel(g.day) : t(g.diffKey))}</span>`);
+    if (g.mode === "grid") pills.push(`<span class="pill">${esc(t("gridCells"))}: ${g.cells.filter(Boolean).length}/9</span>`);
+    else if (!g.roundOver) pills.push(`<span class="pill">${esc(t("attempts"))}: ${g.attemptsLeft}</span>`);
     if (g.mode === "survival") {
       const lives = Math.max(g.lives, 0);
       pills.push(`<span class="pill" aria-label="${lives}/3">${[0, 1, 2].map((i) => IC.heart(i < lives)).join("")}</span>`);
@@ -398,8 +504,14 @@
     const who = g.mode === "whoami";
     // in alto il nome del gioco e, finché si gioca, una riga su come funziona
     $("#gameTitle").textContent = t(GAME_TITLES[g.mode]);
-    $("#gameHint").textContent = t(who ? "hintWhoami" : "hintCareer");
+    $("#gameHint").textContent = t(g.mode === "grid" ? "gridHint" : who ? "hintWhoami" : "hintCareer");
     $("#gameHint").hidden = showAll;
+    const isGrid = g.mode === "grid";
+    $("#gridBoard").hidden = !isGrid;
+    $("#gridAsk").hidden = true;
+    $("#guessBox").hidden = false;
+    $("#btnSkip").hidden = isGrid;
+    if (isGrid) { renderGrid(); return; }
     $("#clues").hidden = !who;
     $("#ladder").hidden = !who || showAll;
     $("#careerTitle").hidden = $("#career").hidden = $("#info").hidden = who && !showAll;
@@ -447,7 +559,9 @@
   function renderEnd() {
     const g = game, panel = $("#endPanel");
     panel.hidden = !g.roundOver;
+    panel.removeAttribute("data-replay");
     if (!g.roundOver) return;
+    if (g.mode === "grid") { renderGridEnd(panel); return; }
     if (g.mode === "duel") { if (g.over) renderDuelEnd(panel); else renderDuelRound(panel); return; }
     panel.className = "end-panel " + (g.win ? "win" : "lose");
     const title = g.win ? `${t("correct")} +${g.pts}` : g.reason === "timeout" ? t("timeout") : t("wrong");
@@ -481,7 +595,11 @@
   function share() {
     const g = game;
     let text;
-    if (g.mode === "survival") text = `CareerKick ⚽ ${t("modeSurvival")} (${t(g.diffKey)}): ${g.solved} 🏆 ${g.score} ${t("points")}`;
+    if (g.mode === "grid") {
+      const sq = [0, 1, 2].map((r) => [0, 1, 2].map((c) => { const x = g.cells[r * 3 + c]; return x && x.ok ? "🟩" : x ? "🟥" : "⬜"; }).join("")).join("\n");
+      const rar = gridRarity();
+      text = `CareerKick ⚽ ${t("modeGrid")} ${g.day}\n${sq}\n${gridCorrect()}/9${rar != null ? ` · ${t("gridRarity")} ${rar}` : ""}\ncareerkick.it`;
+    } else if (g.mode === "survival") text = `CareerKick ⚽ ${t("modeSurvival")} (${t(g.diffKey)}): ${g.solved} 🏆 ${g.score} ${t("points")}`;
     else {
       const sq = g.marks.map((m) => (m === "ok" ? "🟩" : m === "wrong" ? "🟥" : "⬜")).join("");
       const used = g.maxAttempts - g.attemptsLeft + (g.win ? 1 : 0);
@@ -491,6 +609,155 @@
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(t("copied")), () => toast(text));
     else toast(text);
+  }
+
+  // ---------- partita a griglia ----------
+  // una sessione casuale per contare una sola scelta per casella (come il tracker: niente cookie né id fissi)
+  const gridSid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const gridDayLabel = (day) => { try { return new Date(day + "T12:00:00").toLocaleDateString(settings.lang, { day: "numeric", month: "short" }); } catch (e) { return day; } };
+  const gridCorrect = () => game.cells.filter((c) => c && c.ok).length;
+
+  function startGrid() {
+    const day = todayKey(), def = gridFor(day);
+    if (!def) { toast(t("poolEmpty")); return; }
+    const saved = store.get("grid_" + day, null);
+    const cells = saved && Array.isArray(saved.cells) && saved.cells.length === 9 ? saved.cells : Array(9).fill(null);
+    game = { mode: "grid", diffKey: "medium", d: DIFF.medium, day, def, cells, active: null, wrongs: [], marks: [],
+      roundOver: !!(saved && saved.done), win: false, score: 0, stats: null, replay: !!(saved && saved.done) };
+    gridRecount();
+    show("game");
+    renderGame();
+    gridLoadStats();
+  }
+  function gridRecount() {
+    const g = game;
+    g.score = gridCorrect() * GRID.pts;
+    g.win = gridCorrect() === 9;
+    g.wrongs = g.cells.filter(Boolean).map((c) => BY_Q.get(c.q)).filter(Boolean); // nei suggerimenti appaiono già usati
+  }
+  function gridSave() { store.set("grid_" + game.day, { cells: game.cells, done: game.roundOver }); }
+  function gridGuess(p) {
+    const g = game, i = g.active;
+    if (i == null) { toast(t("gridPick")); return; }
+    if (g.cells.some((c) => c && c.q === p.q)) { toast(t("gridUsed")); return; }
+    const r = g.def.rows[Math.floor(i / 3)], c = g.def.cols[i % 3];
+    const fits = (x) => critTest(r, x) && critTest(c, x);
+    // omonimi (Fred, Jorginho, Luis Suárez): vale quello che rispetta la casella e non è già stato usato
+    const chosen = fits(p) ? p : PLAYERS.find((x) => x !== p && x.n === p.n && fits(x) && !g.cells.some((cc) => cc && cc.q === x.q)) || p;
+    const ok = fits(chosen);
+    g.cells[i] = { q: chosen.q, ok };
+    g.active = null;
+    gridRecount();
+    gridSave();
+    if (ok) gridSendPick(i, chosen.q);
+    toast(ok ? t("correct") : t("gridWrong"));
+    if (g.cells.every(Boolean)) gridEnd(); else renderGame();
+  }
+  function gridEnd() {
+    const g = game;
+    if (g.roundOver) return;
+    g.roundOver = true; g.active = null;
+    gridRecount();
+    gridSave();
+    renderGame();
+    gridLoadStats();
+  }
+
+  // rarità: percentuale di chi ha scelto lo stesso giocatore nella stessa casella (almeno 1%)
+  function gridPct(i, q) {
+    const s = game.stats && game.stats.cells && game.stats.cells[i];
+    if (!s || !s.total || !s.picks || !s.picks[q]) return null;
+    return Math.max(1, Math.round((100 * s.picks[q]) / s.total));
+  }
+  // punteggio di rarità: somma delle percentuali, 100 per ogni casella vuota o sbagliata (più è basso, meglio è)
+  function gridRarity() {
+    const g = game;
+    if (!g.stats) return null;
+    let sum = 0;
+    for (let i = 0; i < 9; i++) {
+      const c = g.cells[i];
+      if (!c || !c.ok) { sum += 100; continue; }
+      const pct = gridPct(i, c.q);
+      if (pct == null) return null;
+      sum += pct;
+    }
+    return sum;
+  }
+  function gridApplyStats(data, day) {
+    if (!game || game.mode !== "grid" || game.day !== day || !data || !Array.isArray(data.cells)) return;
+    game.stats = data;
+    renderGame();
+  }
+  function gridLoadStats() {
+    const day = game.day;
+    fetch("/api/grid/stats?day=" + encodeURIComponent(day), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => gridApplyStats(d, day)).catch(() => { /* senza statistiche si gioca lo stesso */ });
+  }
+  function gridSendPick(cell, q) {
+    const day = game.day;
+    // text/plain come il tracker: nessuna richiesta preliminare CORS
+    fetch("/api/grid/pick", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ sid: gridSid, day, cell, q }), keepalive: true })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => gridApplyStats(d, day)).catch(() => {});
+  }
+
+  function renderGrid() {
+    const g = game, def = g.def;
+    $("#clues").hidden = $("#ladder").hidden = true;
+    $("#careerTitle").hidden = $("#career").hidden = $("#info").hidden = true;
+    $("#wrongs").innerHTML = "";
+    const head = (c, cls) => {
+      const l = critLabel(c);
+      return `<div class="gh ${cls}">${l.kind ? `<small>${esc(l.kind)}</small>` : ""}<b>${esc(l.text)}</b></div>`;
+    };
+    // a fine partita, nelle caselle vuote o sbagliate si mostra la risposta più nota tra quelle possibili
+    // (ogni nome una volta sola: lo stesso giocatore non appare in due caselle, né accanto a uno già scelto)
+    const fame = (p) => p.tier * 100000 - p.c.reduce((s, x) => s + (x[4] || 0), 0);
+    const shown = new Set(g.cells.filter(Boolean).map((c) => c.q));
+    let html = `<div class="gh corner" aria-hidden="true"></div>` + def.cols.map((c) => head(c, "col")).join("");
+    def.rows.forEach((r, ri) => {
+      html += head(r, "row");
+      for (let ci = 0; ci < 3; ci++) {
+        const i = ri * 3 + ci, cell = g.cells[i];
+        const where = `${critLabel(r).text} · ${critLabel(def.cols[ci]).text}`;
+        if (cell) {
+          const p = BY_Q.get(cell.q), pct = cell.ok ? gridPct(i, cell.q) : null;
+          html += `<div class="gc ${cell.ok ? "ok" : "bad"}" aria-label="${esc(where)}"><b>${esc(p ? p.n : cell.q)}</b>` +
+            (cell.ok && g.stats ? `<small>${pct == null ? "—" : esc(t("gridPct", { n: pct }))}</small>` : "") + `</div>`;
+        } else if (g.roundOver) {
+          const sorted = g.def.cells[i].slice().sort((a, b) => fame(a) - fame(b));
+          const best = sorted.find((x) => !shown.has(x.q)) || sorted[0];
+          shown.add(best.q);
+          html += `<div class="gc miss" aria-label="${esc(where)}"><small>${esc(t("gridAnswer"))}</small><b>${esc(best.n)}</b></div>`;
+        } else {
+          html += `<button class="gc open ${g.active === i ? "on" : ""}" data-i="${i}" aria-label="${esc(where)}"><span aria-hidden="true">+</span></button>`;
+        }
+      }
+    });
+    $("#gridBoard").innerHTML = html;
+
+    // sotto la griglia: la casella scelta e la casella di ricerca solo quando ce n'è una attiva
+    const active = g.active != null && !g.roundOver;
+    $("#play").hidden = g.roundOver;
+    $("#guessBox").hidden = !active;
+    $("#gridAsk").hidden = g.roundOver;
+    $("#gridAsk").textContent = active
+      ? `${critLabel(def.rows[Math.floor(g.active / 3)]).text} × ${critLabel(def.cols[g.active % 3]).text}`
+      : t("gridPick");
+    $("#gridAsk").classList.toggle("on", active);
+    renderEnd();
+  }
+
+  function renderGridEnd(panel) {
+    const g = game, n = gridCorrect(), rar = gridRarity();
+    panel.className = "end-panel " + (n === 9 ? "win" : "lose");
+    // tornando sulla griglia già finita il pannello non conta come partita nuova nelle statistiche
+    panel.toggleAttribute("data-replay", !!g.replay);
+    panel.innerHTML = `<div class="end-title">${esc(t("gridResult", { n }))}</div>
+      <div class="end-name">${esc(t("gridRarity"))}: ${rar == null ? "—" : rar}</div>
+      <div class="end-sub">${esc(t("gridRarityHelp"))}</div>
+      <div class="end-sub">${esc(t("gridNext"))}</div>
+      <div class="end-actions"></div>`;
+    addButtons(panel, [["share", "primary", share], ["home", "", goHome]]);
   }
 
   function goHome() { stopTimer(); leaveDuel(); game = null; show("home"); renderHome(); }
@@ -771,6 +1038,15 @@
   }
   function pickFromInput() {
     const q = norm($("#guessInput").value);
+    if (game.mode === "grid") {
+      // nella griglia non c'è un giocatore da indovinare: vale il suggerimento scelto o un nome esatto
+      if (suggestions.length) return suggestions[selIdx];
+      if (!q) return null;
+      const exact = SEARCH.find((s) => s.keys.includes(q));
+      if (exact) return exact.p;
+      const bySurname = SEARCH.filter((s) => s.keys[0].split(" ").pop() === q);
+      return bySurname.length === 1 ? bySurname[0].p : null;
+    }
     if (suggestions.length) { const p = suggestions[selIdx]; return sameAsTarget(p, q) ? game.target : p; }
     if (!q) return null;
     // basta il cognome del giocatore da indovinare, anche se altri lo condividono o lo hanno come soprannome
@@ -845,6 +1121,15 @@
     $("#suggest").onclick = (e) => { const li = e.target.closest("li"); if (!li) return; selIdx = Number(li.dataset.i); guessFromInput(); };
     $("#btnGuess").onclick = guessFromInput;
     $("#btnSkip").onclick = skipClue;
+    $("#gridBoard").onclick = (e) => {
+      const b = e.target.closest("button.gc");
+      if (!b || !game || game.mode !== "grid" || game.roundOver) return;
+      const i = Number(b.dataset.i);
+      game.active = game.active === i ? null : i;
+      $("#guessInput").value = ""; $("#suggest").innerHTML = ""; suggestions = [];
+      renderGame();
+      if (game.active != null) setTimeout(() => $("#guessInput").focus(), 30);
+    };
     $("#btnGiveUp").onclick = () => { if (game && !game.roundOver) endRound(false); };
 
     applyI18n();

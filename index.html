@@ -86,6 +86,20 @@
         <!-- i due giochi: grandi e con un'anteprima di come si gioca, così si capisce la differenza prima di entrare -->
         <h2 class="section-title" data-i18n="chooseGame">Scegli il gioco</h2>
         <div class="games">
+          <button class="mode-card game-card game-new game-wide" data-mode="grid">
+            <span class="game-preview pv-grid" aria-hidden="true">
+              <span class="pv-gh"></span><span class="pv-gh">Inter</span><span class="pv-gh">Real Madrid</span><span class="pv-gh">Portiere</span>
+              <span class="pv-gh">Milan</span><span class="pv-gc ok">Seedorf</span><span class="pv-gc ok">Kaká</span><span class="pv-gc"></span>
+              <span class="pv-gh">Juventus</span><span class="pv-gc"></span><span class="pv-gc bad"></span><span class="pv-gc ok">Buffon</span>
+            </span>
+            <span class="game-text">
+              <span class="new-tag" data-i18n="newTag">Nuovo</span>
+              <strong data-i18n="modeGrid">Griglia del giorno</strong>
+              <small data-i18n="gameGridDesc">9 caselle, ognuna con due criteri: trova un calciatore che li rispetta tutti e due. Un tentativo per casella, e più la tua scelta è rara, meglio è.</small>
+            </span>
+            <span class="badge grid-badge" id="gridBadge" hidden>✓</span>
+            <span class="game-go" data-i18n="play">Gioca</span>
+          </button>
           <button class="mode-card game-card" data-mode="classic">
             <span class="game-preview" aria-hidden="true">
               <span class="pv-row"><span class="pv-yr" style="--lg: var(--SA)">2009–14</span><span class="pv-club">Juventus</span></span>
@@ -98,14 +112,13 @@
             </span>
             <span class="game-go" data-i18n="play">Gioca</span>
           </button>
-          <button class="mode-card game-card game-new" data-mode="whoami">
+          <button class="mode-card game-card" data-mode="whoami">
             <span class="game-preview" aria-hidden="true">
               <span class="pv-clue"><b>1</b><span class="pv-line"></span><em>100</em></span>
               <span class="pv-clue"><b>2</b><span class="pv-line"></span><em>60</em></span>
               <span class="pv-clue"><b>3</b><span class="pv-line"></span><em>30</em></span>
             </span>
             <span class="game-text">
-              <span class="new-tag" data-i18n="newTag">Nuovo</span>
               <strong data-i18n="modeWhoami">Chi sono?</strong>
               <small data-i18n="gameWhoamiDesc">Il giocatore parla di sé in 3 indizi, dal più difficile al più facile. Prima indovini, più punti fai.</small>
             </span>
@@ -172,6 +185,10 @@
             <p data-i18n="faq4a">Il calciatore si presenta con 3 indizi presi dalla sua carriera: prima i numeri, poi ruolo, nazionalità e paesi in cui ha giocato, infine i club. Indovinando al primo indizio prendi 100 punti, al secondo 60, al terzo 30.</p>
           </details>
           <details>
+            <summary data-i18n="faq5q">Come funziona la Griglia del giorno?</summary>
+            <p data-i18n="faq5a">Ogni giorno c'è una griglia nuova, uguale per tutti: 3 club sulle righe e 3 criteri sulle colonne. In ogni casella scrivi un calciatore che rispetta riga e colonna, con un solo tentativo e senza usare due volte lo stesso giocatore. Alla fine vedi quanti altri hanno scelto i tuoi stessi calciatori: più sono rari, più basso e migliore è il punteggio di rarità.</p>
+          </details>
+          <details>
             <summary data-i18n="faq3q">Come funziona la sfida 1v1?</summary>
             <p data-i18n="faq3a">Crei una stanza e mandi il codice a un amico: indovinate gli stessi calciatori nello stesso momento e vince chi fa più punti prima che scada il tempo.</p>
           </details>
@@ -229,6 +246,7 @@
           <p class="hint" id="gameHint"></p>
         </div>
         <div class="hud" id="hud"></div>
+        <div class="grid-board" id="gridBoard" hidden></div>
         <ol class="ladder" id="ladder" hidden></ol>
         <ol class="clues" id="clues" hidden></ol>
         <h2 class="section-title" id="careerTitle" data-i18n="career"></h2>
@@ -237,6 +255,7 @@
         <div class="wrongs" id="wrongs"></div>
 
         <div id="play">
+          <p class="grid-ask" id="gridAsk" hidden></p>
           <div class="guess-box" id="guessBox">
             <div class="guess-row">
               <input id="guessInput" type="text" autocomplete="off" autocapitalize="words" spellcheck="false">

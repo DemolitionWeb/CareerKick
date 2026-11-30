@@ -153,6 +153,15 @@ h3::before, .section-title::before { content: ""; width: 4px; height: 17px; back
 .pv-clue:nth-child(n+2) em { color: var(--muted); }
 .badge { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); background: var(--accent); color: var(--accent-ink); width: 26px; height: 26px; display: grid; place-items: center; font-weight: 800; }
 
+/* scheda della Griglia: a tutta larghezza, con una mini griglia come anteprima */
+.game-wide { grid-column: 1 / -1; }
+.pv-grid { grid-template-columns: 1.1fr repeat(3, 1fr); gap: 3px; }
+.pv-gh { display: grid; place-items: center; min-height: 24px; padding: 2px 4px; font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
+.pv-gc { display: grid; place-items: center; min-height: 30px; padding: 2px 4px; background: var(--card); font-size: 11px; font-weight: 700; }
+.pv-gc.ok { background: color-mix(in srgb, var(--ok) 22%, var(--card)); }
+.pv-gc.bad { background: color-mix(in srgb, var(--red) 22%, var(--card)); }
+.grid-badge { left: 12px; right: auto; top: 12px; transform: none; } /* nell'angolo vuoto della mini griglia */
+
 /* ---------- partita: tabellone ---------- */
 .game-head h2 { margin: 16px 0 0; font-size: 32px; }
 .game-head .hint { margin-top: 2px; }
@@ -205,6 +214,37 @@ h3::before, .section-title::before { content: ""; width: 4px; height: 17px; back
 .info .locked { border-top-color: var(--card-2); }
 .info .locked b { color: var(--muted); height: 25px; display: flex; align-items: center; }
 .info .locked .ic { width: 18px; height: 18px; }
+
+/* Griglia: intestazioni di righe e colonne, 9 caselle quadrate */
+.grid-board { display: grid; grid-template-columns: minmax(74px, 0.9fr) repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 12px; }
+.gh { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 58px; padding: 8px 6px; background: var(--bg-2); text-align: center; }
+.gh.col { border-bottom: 3px solid var(--red); }
+.gh.row { border-left: 3px solid var(--red); text-align: left; }
+.gh.corner { background: transparent; }
+.gh small { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.gh b { font: 18px/1.05 var(--display); letter-spacing: .4px; overflow-wrap: anywhere; }
+.gc { aspect-ratio: 1; min-width: 0; border: 0; background: var(--card); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 6px; text-align: center; }
+.gc b { font-size: 13px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.gc small { font-size: 11px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.gc.open span { font: 36px/1 var(--display); color: var(--muted); }
+.gc.open:hover { background: var(--card-2); }
+.gc.open:hover span { color: var(--text); }
+.gc.open:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--accent); }
+.gc.on { background: var(--card-2); box-shadow: inset 0 0 0 3px var(--accent); }
+.gc.on span { color: var(--accent); }
+.gc.ok { background: color-mix(in srgb, var(--ok) 18%, var(--card)); box-shadow: inset 0 -4px 0 var(--ok); }
+.gc.bad { background: color-mix(in srgb, var(--red) 16%, var(--card)); }
+.gc.bad b { color: var(--bad); text-decoration: line-through; }
+.gc.miss { background: var(--bg-2); }
+.gc.miss small { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .4px; }
+.gc.miss b { color: var(--muted); font-weight: 600; }
+.grid-ask { margin: 0 0 8px; padding: 12px 14px; background: var(--card); color: var(--muted); font-weight: 600; }
+.grid-ask.on { color: var(--text); font: 22px/1.1 var(--display); letter-spacing: .5px; box-shadow: inset 4px 0 0 var(--accent); }
+@media (max-width: 380px) {
+  .grid-board { grid-template-columns: minmax(64px, 0.8fr) repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .gh b { font-size: 15px; }
+  .gc b { font-size: 12px; }
+}
 
 .wrongs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
 .wrongs span { background: color-mix(in srgb, var(--red) 15%, transparent); border-left: 3px solid var(--red); color: var(--bad); padding: 4px 10px; font-size: 13px; font-weight: 700; text-decoration: line-through; }
