@@ -650,8 +650,17 @@
   function startGrid() {
     const day = todayKey(), def = gridFor(day);
     if (!def) { toast(t("poolEmpty")); return; }
-    const saved = store.get("grid_" + day, null);
+    // un aggiornamento dei giocatori in giornata cambia la griglia del giorno: una partita salvata su una griglia
+    // diversa (firma di righe e colonne) riparte da capo, invece di mettere le vecchie risposte sotto criteri nuovi
+    const sig = gridSig(def);
+    let saved = store.get("grid_" + day, null);
+    if (saved && saved.sig && saved.sig !== sig) saved = null;
     const cells = saved && Array.isArray(saved.cells) && saved.cells.length === 9 ? saved.cells : Array(9).fill(null);
+    // salvataggi senza firma (prima di questa correzione): l'esito di ogni casella si ricontrolla sulla griglia attuale
+    cells.forEach((c, i) => {
+      const p = c && BY_Q.get(c.q);
+      if (c) c.ok = !!p && critTest(def.rows[Math.floor(i / 3)], p) && critTest(def.cols[i % 3], p);
+    });
     game = { mode: "grid", diffKey: "medium", d: DIFF.medium, day, def, cells, active: null, wrongs: [], marks: [],
       roundOver: !!(saved && saved.done), win: false, score: 0, stats: null, replay: !!(saved && saved.done) };
     gridRecount();
@@ -665,7 +674,8 @@
     g.win = gridCorrect() === 9;
     g.wrongs = g.cells.filter(Boolean).map((c) => BY_Q.get(c.q)).filter(Boolean); // nei suggerimenti appaiono già usati
   }
-  function gridSave() { store.set("grid_" + game.day, { cells: game.cells, done: game.roundOver }); }
+  const gridSig = (def) => def.rows.concat(def.cols).map((c) => c.type + ":" + c.v).join("|");
+  function gridSave() { store.set("grid_" + game.day, { cells: game.cells, done: game.roundOver, sig: gridSig(game.def) }); }
   function gridGuess(p) {
     const g = game, i = g.active;
     if (i == null) { toast(t("gridPick")); return; }
