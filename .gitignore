@@ -7,3 +7,4 @@ desktop.ini
 *.log
 .claude/settings.local.json
 .claude/
+scripts/career-check.json

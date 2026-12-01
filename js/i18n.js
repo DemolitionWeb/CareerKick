@@ -114,6 +114,7 @@ const I18N = {
     e3Home: ["Casa mia, per {y} anni: {club} ({span}).", "La squadra dove sono rimasto di più, {y} anni: {club} ({span})."],
     e3Home1: ["Casa mia, per una stagione: {club} ({span}).", "La squadra dove sono rimasto di più, una stagione: {club} ({span})."],
     e3Also: ["Un'altra tappa del mio viaggio: {club}.", "Nel mio percorso c'è anche questa maglia: {club}."],
+    dataSource: "Dati dei giocatori",
     GK: "Portiere", DF: "Difensore", MF: "Centrocampista", FW: "Attaccante"
   },
   en: {
@@ -230,6 +231,7 @@ const I18N = {
     e3Home: ["Home, for {y} years: {club} ({span}).", "The club where I stayed longest, {y} years: {club} ({span})."],
     e3Home1: ["Home, for one season: {club} ({span}).", "The club where I stayed longest, one season: {club} ({span})."],
     e3Also: ["Another stop on my journey: {club}.", "This shirt is part of my story too: {club}."],
+    dataSource: "Player data",
     GK: "Goalkeeper", DF: "Defender", MF: "Midfielder", FW: "Forward"
   },
   es: {
@@ -346,6 +348,7 @@ const I18N = {
     e3Home: ["Mi casa, durante {y} años: {club} ({span}).", "El equipo donde más tiempo estuve, {y} años: {club} ({span})."],
     e3Home1: ["Mi casa, durante una temporada: {club} ({span}).", "El equipo donde más tiempo estuve, una temporada: {club} ({span})."],
     e3Also: ["Otra parada de mi viaje: {club}.", "En mi camino también está esta camiseta: {club}."],
+    dataSource: "Datos de los jugadores",
     GK: "Portero", DF: "Defensa", MF: "Centrocampista", FW: "Delantero"
   },
   fr: {
@@ -462,6 +465,7 @@ const I18N = {
     e3Home: ["Ma maison, pendant {y} ans : {club} ({span}).", "Le club où je suis resté le plus longtemps, {y} ans : {club} ({span})."],
     e3Home1: ["Ma maison, le temps d'une saison : {club} ({span}).", "Le club où je suis resté le plus longtemps, une saison : {club} ({span})."],
     e3Also: ["Une autre étape de mon voyage : {club}.", "Ce maillot fait aussi partie de mon histoire : {club}."],
+    dataSource: "Données des joueurs",
     GK: "Gardien", DF: "Défenseur", MF: "Milieu", FW: "Attaquant"
   },
   de: {
@@ -578,6 +582,7 @@ const I18N = {
     e3Home: ["Mein Zuhause, {y} Jahre lang: {club} ({span}).", "Der Verein, bei dem ich am längsten blieb, {y} Jahre: {club} ({span})."],
     e3Home1: ["Mein Zuhause, eine Saison lang: {club} ({span}).", "Der Verein, bei dem ich am längsten blieb, eine Saison: {club} ({span})."],
     e3Also: ["Eine weitere Station meiner Reise: {club}.", "Auch dieses Trikot gehört zu meiner Geschichte: {club}."],
+    dataSource: "Spielerdaten",
     GK: "Torwart", DF: "Verteidiger", MF: "Mittelfeldspieler", FW: "Stürmer"
   },
   pt: {
@@ -694,6 +699,7 @@ const I18N = {
     e3Home: ["A minha casa, durante {y} anos: {club} ({span}).", "O clube onde fiquei mais tempo, {y} anos: {club} ({span})."],
     e3Home1: ["A minha casa, durante uma época: {club} ({span}).", "O clube onde fiquei mais tempo, uma época: {club} ({span})."],
     e3Also: ["Outra paragem da minha viagem: {club}.", "Esta camisola também faz parte da minha história: {club}."],
+    dataSource: "Dados dos jogadores",
     GK: "Guarda-redes", DF: "Defesa", MF: "Médio", FW: "Avançado"
   }
 };

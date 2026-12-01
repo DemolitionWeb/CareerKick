@@ -11,11 +11,18 @@
  *
  * Limite noto: i periodi senza data di inizio vengono scartati perché non si possono ordinare.
  *
+ * Le carriere si completano con l'infobox delle voci di Wikipedia in inglese (CC BY-SA 4.0, vedi wikipedia-careers.mjs):
+ * a molti giocatori Wikidata manca qualche club (prestiti, trasferimenti mai inseriti) o lo ha senza date.
+ * Un club di Wikipedia si aggiunge solo se Wikidata non ha già lo stesso club in anni vicini; Wikidata resta la base.
+ * Un club di Wikidata che Wikipedia (con almeno 3 club in carriera) non elenca si toglie: di solito è un omonimo o una giovanile.
+ * Gli errori veri di Wikidata (club dove il giocatore non ha mai giocato) si tolgono in scripts/career-fixes.json.
+ *
  * Scrive anche js/club-countries.js con il paese di ogni club, usato dagli indizi della modalità "Chi sono?".
  * Per rigenerare solo quello dai club già in js/data.js:  node scripts/build-players.mjs --countries-only
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { fetchWikipediaCareers } from "./wikipedia-careers.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, arr) => (a.startsWith("--") ? [...acc, [a.slice(2), arr[i + 1]]] : acc), [])
@@ -23,6 +30,8 @@ const args = Object.fromEntries(
 const MIN_SITELINKS = Number(args["min-sitelinks"] ?? 25); // pagine Wikipedia in altre lingue = notorietà
 const SINCE = Number(args.since ?? 1995);                  // ultimo club dal SINCE in poi
 const OUT = args.out ?? "js/data.js";
+// errori di Wikidata corretti a mano, trovati con scripts/check-careers.mjs (es. Vidal senza il Bayer Leverkusen)
+const FIXES = JSON.parse(readFileSync(new URL("./career-fixes.json", import.meta.url), "utf8")).players;
 const COUNTRIES_OUT = "js/club-countries.js";
 
 const ENDPOINT = "https://query.wikidata.org/sparql";
@@ -272,6 +281,50 @@ async function main() {
     }
   }
 
+  // club che Wikidata non ha (o ha senza data d'inizio, quindi scartati sopra), presi dall'infobox di Wikipedia.
+  // Se Wikipedia non risponde si va avanti con i soli dati di Wikidata, come prima.
+  let wp = new Map();
+  try { wp = await fetchWikipediaCareers([...players.keys()]); } catch (e) { console.warn(`  Wikipedia non raggiungibile (${e.message}): solo Wikidata`); }
+  let wpAdded = 0;
+  for (const [id, rows] of wp) {
+    const p = players.get(id);
+    if (!p) continue;
+    const have = p.stints ? p.stints.slice() : [];
+    for (const r of rows) {
+      // stesso club in anni vicini (±1) = stesso periodo: vale quello di Wikidata, che ha date più precise
+      const same = have.some((s) => s.team === r.team && Math.floor(s.a) <= (r.to ?? 9999) + 1 && (s.b == null ? 9999 : Math.floor(s.b)) >= r.from - 1);
+      if (same) continue;
+      (p.stints ??= []).push({ team: r.team, a: r.from + 0.5, b: r.to != null ? r.to + 0.5 : null, apps: r.apps, goals: r.goals });
+      teams.add(r.team);
+      wpAdded++;
+    }
+  }
+  console.log(`Wikipedia: ${wpAdded} periodi aggiunti alle carriere`);
+
+  // al contrario: un club che Wikidata assegna ma che l'infobox di Wikipedia, quando elenca almeno 3 club, non ha
+  // proprio si toglie. Quasi sempre è un omonimo collegato male (Renato Ibarra al Barcelona invece che al Barcelona SC
+  // ecuadoriano), una squadra giovanile o riserve segnata come prima squadra (Arteta al Barcelona) o un errore.
+  let wpRemoved = 0;
+  for (const [id, rows] of wp) {
+    const p = players.get(id);
+    // solo se l'infobox è stato letto per intero: un club con link non risolto sembrerebbe "assente"
+    if (!p || !p.stints || rows.length < 3 || !rows.complete) continue;
+    const known = new Set(rows.map((r) => r.team));
+    const before = p.stints.length;
+    p.stints = p.stints.filter((s) => known.has(s.team));
+    wpRemoved += before - p.stints.length;
+  }
+  console.log(`Wikipedia: ${wpRemoved} periodi di Wikidata tolti perché assenti dalla carriera su Wikipedia`);
+
+  // correzioni a mano: club sbagliato sostituito, periodi mancanti aggiunti, club inesistenti tolti
+  for (const [id, fx] of Object.entries(FIXES)) {
+    const p = players.get(id);
+    if (!p || !p.stints) { console.warn(`  correzione per ${id} (${fx.n}) non applicata: giocatore assente`); continue; }
+    for (const r of fx.replace || []) for (const s of p.stints) if (s.team === r.from) { s.team = r.to; teams.add(r.to); }
+    for (const t of fx.remove || []) p.stints = p.stints.filter((s) => s.team !== t);
+    for (const a of fx.add || []) { p.stints.push({ team: a.team, a: a.from + 0.5, b: a.to != null ? a.to + 0.5 : null, apps: null, goals: null }); teams.add(a.team); }
+  }
+
   // 3) nomi dei club in tutte le lingue e campionato
   const clubs = {};
   const clubLeague = {};
@@ -363,7 +416,7 @@ async function main() {
   out.forEach((p) => p.c.forEach(([team]) => (usedClubs[team] = sortKeys(clubs[team]))));
 
   const header = `/* GENERATO da scripts/build-players.mjs il ${new Date().toISOString().slice(0, 10)} — non modificare a mano.
- * Fonte: Wikidata (CC0). ${out.length} giocatori, ${Object.keys(usedClubs).length} club. */\n`;
+ * Fonti: Wikidata (CC0) e Wikipedia in inglese (CC BY-SA 4.0). ${out.length} giocatori, ${Object.keys(usedClubs).length} club. */\n`;
   const body = `const CLUBS = ${JSON.stringify(usedClubs)};
 const PLAYERS = ${JSON.stringify(out)}.map((p, id) => Object.assign(p, { id }));\n`;
   writeFileSync(OUT, header + body);

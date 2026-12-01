@@ -1,0 +1,12 @@
+{
+  "_nota": "Correzioni manuali agli errori delle carriere su Wikidata, applicate da build-players.mjs. Si trovano con scripts/check-careers.mjs (confronto con l'infobox di Wikipedia). replace: club sbagliato -> club giusto negli stessi anni; add: periodo mancante {team, from, to}; remove: club da togliere. Quando l'errore viene corretto su Wikidata la voce si può cancellare.",
+  "players": {
+    "Q192671": {
+      "n": "Arturo Vidal",
+      "motivo": "Su Wikidata c'è Universidad de Chile 2007-2011, dove non ha mai giocato: in quegli anni era al Bayer Leverkusen, che arriva da Wikipedia",
+      "remove": [
+        "Q737753"
+      ]
+    }
+  }
+}

@@ -91,6 +91,9 @@ h3::before, .section-title::before { content: ""; width: 4px; height: 17px; back
 .lang-links a { color: var(--muted); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
 .lang-links a:hover, .lang-links a:focus-visible { color: var(--text); text-decoration: underline; }
 .lang-links a[aria-current] { color: var(--text); font-weight: 700; }
+.credits { margin: 4px 0 8px; text-align: center; color: var(--muted); font-size: 12px; }
+.credits a { color: var(--muted); }
+.credits a:hover, .credits a:focus-visible { color: var(--text); }
 
 /* scelte a segmenti (difficoltà, campionati, durata) */
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
