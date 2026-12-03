@@ -191,8 +191,18 @@
       { type: "age", v: "from1995" }, { type: "age", v: "before1980" },
       { type: "career", v: "clubs10" }, { type: "career", v: "goals50" }
     ];
-    gridBaseCache = { clubsOf, bigClubs, other };
+    // giocatori di ogni club (nell'ordine di PLAYERS): una casella si cerca tra i giocatori del club della riga,
+    // poche centinaia, invece che tra tutti. Stesso ordine e stesso esito di PLAYERS.filter, quindi stesse griglie.
+    const byClub = new Map();
+    PLAYERS.forEach((p) => clubsOf.get(p).forEach((id) => { if (!byClub.has(id)) byClub.set(id, []); byClub.get(id).push(p); }));
+    gridBaseCache = { clubsOf, bigClubs, other, byClub, critSets: new Map() };
     return gridBaseCache;
+  }
+  // insieme dei giocatori che rispettano un criterio, calcolato la prima volta che serve
+  function critSet(c) {
+    const sets = gridBase().critSets, key = c.type + ":" + c.v;
+    if (!sets.has(key)) sets.set(key, new Set(PLAYERS.filter((p) => critTest(c, p))));
+    return sets.get(key);
   }
   function critTest(c, p) {
     switch (c.type) {
@@ -254,7 +264,8 @@
       const cells = [];
       fill: for (const r of rowCrit) {
         for (const c of cols) {
-          const sol = PLAYERS.filter((p) => critTest(r, p) && critTest(c, p));
+          const colSet = critSet(c);
+          const sol = (base.byClub.get(r.v) || []).filter((p) => colSet.has(p));
           if (sol.length < GRID.min || sol.length > GRID.max || sol.filter((p) => p.tier <= 2).length < GRID.famous) break fill;
           cells.push(sol);
         }
@@ -675,6 +686,9 @@
     g.wrongs = g.cells.filter(Boolean).map((c) => BY_Q.get(c.q)).filter(Boolean); // nei suggerimenti appaiono già usati
   }
   const gridSig = (def) => def.rows.concat(def.cols).map((c) => c.type + ":" + c.v).join("|");
+  // la stessa firma in breve: le statistiche di rarità si contano per giorno e griglia, così un aggiornamento dei dati
+  // in giornata non mescola le scelte fatte su caselle che ora chiedono altro
+  const gridTag = (def) => hash(gridSig(def)).toString(36);
   function gridSave() { store.set("grid_" + game.day, { cells: game.cells, done: game.roundOver, sig: gridSig(game.def) }); }
   function gridGuess(p) {
     const g = game, i = g.active;
@@ -730,14 +744,18 @@
   }
   function gridLoadStats() {
     const day = game.day;
-    fetch("/api/grid/stats?day=" + encodeURIComponent(day), { cache: "no-store" })
+    // si chiedono solo i giocatori già messi nelle proprie caselle: il Worker non manda le scelte degli altri,
+    // che altrimenti rivelerebbero le risposte prima di giocare
+    const qs = game.cells.map((c) => (c && c.ok ? c.q : "")).join(",");
+    const query = new URLSearchParams({ day, sig: gridTag(game.def), q: qs });
+    fetch("/api/grid/stats?" + query, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null)).then((d) => gridApplyStats(d, day)).catch(() => { /* senza statistiche si gioca lo stesso */ });
   }
   function gridSendPick(cell, q) {
     const day = game.day;
     // text/plain come il tracker: nessuna richiesta preliminare CORS
-    fetch("/api/grid/pick", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ sid: gridSid, day, cell, q }), keepalive: true })
-      .then((r) => (r.ok ? r.json() : null)).then((d) => gridApplyStats(d, day)).catch(() => {});
+    fetch("/api/grid/pick", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ sid: gridSid, day, sig: gridTag(game.def), cell, q }), keepalive: true })
+      .then(() => { if (game && game.mode === "grid" && game.day === day) gridLoadStats(); }).catch(() => {});
   }
 
   function renderGrid() {
@@ -1170,7 +1188,12 @@
       renderGame();
       if (game.active != null) setTimeout(() => $("#guessInput").focus(), 30);
     };
-    $("#btnGiveUp").onclick = () => { if (game && !game.roundOver) endRound(false); };
+    $("#btnGiveUp").onclick = () => {
+      if (!game || game.roundOver) return;
+      // nella griglia arrendersi chiude la partita del giorno: con caselle ancora vuote si chiede conferma
+      if (game.mode === "grid" && game.cells.some((c) => !c) && !confirm(t("gridGiveUpAsk"))) return;
+      endRound(false);
+    };
 
     applyI18n();
     renderHome();
