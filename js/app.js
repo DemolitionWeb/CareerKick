@@ -246,31 +246,37 @@
   const gridCache = new Map();
   function gridFor(day) {
     if (gridCache.has(day)) return gridCache.get(day);
-    const base = gridBase(), rnd = mulberry32(hash("griglia-" + day));
-    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const base = gridBase();
     let found = null;
-    for (let attempt = 0; attempt < GRID.tries && !found; attempt++) {
-      const rows = [];
-      while (rows.length < 3) { const id = pick(base.bigClubs); if (!rows.includes(id)) rows.push(id); }
-      // colonne: 1 o 2 club, il resto da criteri di tipo diverso tra loro
-      const nClub = rnd() < 0.5 ? 1 : 2, cols = [];
-      while (cols.filter((c) => c.type === "club").length < nClub) {
-        const id = pick(base.bigClubs);
-        if (!rows.includes(id) && !cols.some((c) => c.v === id)) cols.push({ type: "club", v: id });
-      }
-      while (cols.length < 3) { const c = pick(base.other); if (!cols.some((x) => x.type === c.type)) cols.push(c); }
-      shuffle(cols, rnd);
-      const rowCrit = rows.map((id) => ({ type: "club", v: id }));
-      const cells = [];
-      fill: for (const r of rowCrit) {
-        for (const c of cols) {
-          const colSet = critSet(c);
-          const sol = (base.byClub.get(r.v) || []).filter((p) => colSet.has(p));
-          if (sol.length < GRID.min || sol.length > GRID.max || sol.filter((p) => p.tier <= 2).length < GRID.famous) break fill;
-          cells.push(sol);
+    // se in un giorno nessun tentativo dà una griglia valida (dati cambiati) si riprova con semi di riserva,
+    // sempre gli stessi per tutti; il primo seme è quello di sempre, quindi le griglie già uscite non cambiano
+    for (const seed of ["griglia-" + day, "griglia-" + day + "#2", "griglia-" + day + "#3"]) {
+      const rnd = mulberry32(hash(seed));
+      const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+      for (let attempt = 0; attempt < GRID.tries && !found; attempt++) {
+        const rows = [];
+        while (rows.length < 3) { const id = pick(base.bigClubs); if (!rows.includes(id)) rows.push(id); }
+        // colonne: 1 o 2 club, il resto da criteri di tipo diverso tra loro
+        const nClub = rnd() < 0.5 ? 1 : 2, cols = [];
+        while (cols.filter((c) => c.type === "club").length < nClub) {
+          const id = pick(base.bigClubs);
+          if (!rows.includes(id) && !cols.some((c) => c.v === id)) cols.push({ type: "club", v: id });
         }
+        while (cols.length < 3) { const c = pick(base.other); if (!cols.some((x) => x.type === c.type)) cols.push(c); }
+        shuffle(cols, rnd);
+        const rowCrit = rows.map((id) => ({ type: "club", v: id }));
+        const cells = [];
+        fill: for (const r of rowCrit) {
+          for (const c of cols) {
+            const colSet = critSet(c);
+            const sol = (base.byClub.get(r.v) || []).filter((p) => colSet.has(p));
+            if (sol.length < GRID.min || sol.length > GRID.max || sol.filter((p) => p.tier <= 2).length < GRID.famous) break fill;
+            cells.push(sol);
+          }
+        }
+        if (cells.length === 9 && gridMatching(cells)) found = { day, rows: rowCrit, cols, cells };
       }
-      if (cells.length === 9 && gridMatching(cells)) found = { day, rows: rowCrit, cols, cells };
+      if (found) break;
     }
     gridCache.set(day, found);
     return found;
@@ -395,7 +401,9 @@
     else { info.textContent = n ? t("pool", { n }) : t("poolEmpty"); info.classList.toggle("empty", !n); }
 
     $("#dailyBadge").hidden = !store.get("daily_" + todayKey(), null);
-    $("#gridBadge").hidden = !(store.get("grid_" + todayKey(), null) || {}).done;
+    // "fatto" solo se la partita salvata è sulla griglia di oggi: dopo un aggiornamento dei dati è un'altra griglia
+    const gSaved = store.get("grid_" + todayKey(), null), gDef = gSaved && gSaved.done ? gridFor(todayKey()) : null;
+    $("#gridBadge").hidden = !(gDef && (!gSaved.sig || gSaved.sig === gridSig(gDef)));
   }
 
   // ---------- GAME ----------
@@ -660,7 +668,7 @@
 
   function startGrid() {
     const day = todayKey(), def = gridFor(day);
-    if (!def) { toast(t("poolEmpty")); return; }
+    if (!def) { toast(t("gridNone")); return; }
     // un aggiornamento dei giocatori in giornata cambia la griglia del giorno: una partita salvata su una griglia
     // diversa (firma di righe e colonne) riparte da capo, invece di mettere le vecchie risposte sotto criteri nuovi
     const sig = gridSig(def);
@@ -683,7 +691,8 @@
     const g = game;
     g.score = gridCorrect() * GRID.pts;
     g.win = gridCorrect() === 9;
-    g.wrongs = g.cells.filter(Boolean).map((c) => BY_Q.get(c.q)).filter(Boolean); // nei suggerimenti appaiono già usati
+    // nei suggerimenti non tornano i giocatori già messi bene; chi è finito in una casella sbagliata si può usare altrove
+    g.wrongs = g.cells.filter((c) => c && c.ok).map((c) => BY_Q.get(c.q)).filter(Boolean);
   }
   const gridSig = (def) => def.rows.concat(def.cols).map((c) => c.type + ":" + c.v).join("|");
   // la stessa firma in breve: le statistiche di rarità si contano per giorno e griglia, così un aggiornamento dei dati
@@ -693,11 +702,12 @@
   function gridGuess(p) {
     const g = game, i = g.active;
     if (i == null) { toast(t("gridPick")); return; }
-    if (g.cells.some((c) => c && c.q === p.q)) { toast(t("gridUsed")); return; }
+    const usedOk = (x) => g.cells.some((c) => c && c.ok && c.q === x.q);
+    if (usedOk(p)) { toast(t("gridUsed")); return; }
     const r = g.def.rows[Math.floor(i / 3)], c = g.def.cols[i % 3];
     const fits = (x) => critTest(r, x) && critTest(c, x);
     // omonimi (Fred, Jorginho, Luis Suárez): vale quello che rispetta la casella e non è già stato usato
-    const chosen = fits(p) ? p : PLAYERS.find((x) => x !== p && x.n === p.n && fits(x) && !g.cells.some((cc) => cc && cc.q === x.q)) || p;
+    const chosen = fits(p) ? p : PLAYERS.find((x) => x !== p && x.n === p.n && fits(x) && !usedOk(x)) || p;
     const ok = fits(chosen);
     g.cells[i] = { q: chosen.q, ok };
     g.active = null;
