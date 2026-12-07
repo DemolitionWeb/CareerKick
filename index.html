@@ -7,11 +7,12 @@
   <!-- titolo e descrizione vengono tradotti da app.js (chiavi seoTitle e seoDesc); questi sono quelli italiani -->
   <title>Indovina il calciatore: quiz dalla carriera e Chi sono? | CareerKick</title>
   <meta name="description" content="Quiz calcio gratis: indovina il calciatore dalla sua carriera, club dopo club, o con 3 indizi nel gioco Chi sono? Oltre 5.000 giocatori di Serie A, Premier League, LaLiga e altri 7 campionati. Sfida del giorno e sfida 1v1.">
-  <!-- una versione per lingua con ?lang=. La pagina senza parametro (x-default) non mostra contenuti suoi:
+  <!-- una versione per lingua con ?lang=. La pagina senza parametro non mostra contenuti suoi:
        lo script qui sotto la manda subito alla versione nella lingua salvata o del browser. Prima la mostrava
        nella lingua del browser, così Google (browser inglese) la vedeva identica a ?lang=en e la sceglieva come
        canonical al posto di ?lang=en.
-       Il canonical lo aggiunge app.js, perché deve puntare alla versione della lingua mostrata -->
+       Il canonical lo aggiunge app.js, perché deve puntare alla versione della lingua mostrata.
+       x-default è la versione inglese: careerkick.it/ rimanda sempre (302) a una versione ?lang=, quindi non può esserlo lei -->
   <script>
     (function () {
       var q = new URLSearchParams(location.search);
@@ -31,7 +32,7 @@
   <link rel="alternate" hreflang="fr" href="https://careerkick.it/?lang=fr">
   <link rel="alternate" hreflang="de" href="https://careerkick.it/?lang=de">
   <link rel="alternate" hreflang="pt" href="https://careerkick.it/?lang=pt">
-  <link rel="alternate" hreflang="x-default" href="https://careerkick.it/">
+  <link rel="alternate" hreflang="x-default" href="https://careerkick.it/?lang=en">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CareerKick">
   <meta property="og:url" content="https://careerkick.it/">
