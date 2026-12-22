@@ -6,14 +6,24 @@
 // La stessa versione è nei link ?v= di index.html, così Cloudflare e i browser scaricano i file nuovi a ogni pubblicazione.
 const VERSION = "dev";
 const CACHE = "careerkick-" + VERSION;
+// la pagina si salva a parte (vedi install)
 const SHELL = [
-  "./", "index.html", "css/style.css?v=" + VERSION, "js/i18n.js?v=" + VERSION, "js/data.js?v=" + VERSION, "js/club-countries.js?v=" + VERSION,
+  "css/style.css?v=" + VERSION, "js/i18n.js?v=" + VERSION, "js/data.js?v=" + VERSION, "js/club-countries.js?v=" + VERSION,
   "js/app.js?v=" + VERSION,
   "manifest.webmanifest", "icon.svg", "icons/icon-192.png", "icons/icon-512.png"
 ];
 
+// "/" rimanda a "/?lang=…": una risposta arrivata da un rimando non può aprire una pagina (il browser la rifiuta e
+// senza connessione l'app non partiva), quindi si salva una copia pulita della pagina finale
+async function savePage(cache) {
+  const res = await fetch("./");
+  if (!res.ok) throw new Error("pagina non disponibile: HTTP " + res.status);
+  const body = await res.blob();
+  for (const key of ["./", "index.html"]) await cache.put(key, new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+}
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all([c.addAll(SHELL), savePage(c)])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

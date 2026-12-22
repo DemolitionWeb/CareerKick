@@ -271,6 +271,9 @@ async function main() {
       const start = date(r.start), end = date(r.end);
       if (!start) continue;
       const p = players.get(qid(r.player.value));
+      // arrivo prima della nascita o quasi (Akwá 1804, Roberto Carlos all'Anzhi nell'anno 1): data sbagliata su Wikidata.
+      // Il periodo si scarta, e se Wikipedia lo elenca torna da lì con gli anni giusti
+      if (Number(start.slice(0, 4)) < (p.b ?? 1900) + 5) continue;
       const team = qid(r.team.value);
       const num = (b) => (b && /^\d+$/.test(b.value) ? Number(b.value) : null);
       (p.stints ??= []).push({

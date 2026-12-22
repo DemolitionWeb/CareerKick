@@ -425,7 +425,8 @@
       if (!pool.length) { toast(t("poolEmpty")); return; }
       queue = freshQueue(pool);
     }
-    game = { mode, diffKey, d: DIFF[diffKey], queue, idx: -1, lives: 3, score: 0, solved: 0 };
+    // il giorno si fissa all'inizio: chi finisce dopo mezzanotte non deve risultare già a posto per la sfida nuova
+    game = { mode, day: todayKey(), diffKey, d: DIFF[diffKey], queue, idx: -1, lives: 3, score: 0, solved: 0 };
     show("game");
     nextRound();
   }
@@ -501,7 +502,7 @@
       stats.played++;
       if (win) { stats.wins++; stats.streak++; stats.bestStreak = Math.max(stats.bestStreak, stats.streak); } else stats.streak = 0;
       saveStats();
-      if (game.mode === "daily") store.set("daily_" + todayKey(), { win, marks: game.marks });
+      if (game.mode === "daily") store.set("daily_" + game.day, { win, marks: game.marks });
     }
     renderGame();
   }
@@ -652,7 +653,7 @@
     else {
       const sq = g.marks.map((m) => (m === "ok" ? "🟩" : m === "wrong" ? "🟥" : "⬜")).join("");
       const used = g.maxAttempts - g.attemptsLeft + (g.win ? 1 : 0);
-      const head = g.mode === "daily" ? `${t("modeDaily")} ${todayKey()}` : `${t(g.mode === "whoami" ? "modeWhoami" : "modeClassic")} (${t(g.diffKey)})`;
+      const head = g.mode === "daily" ? `${t("modeDaily")} ${g.day}` : `${t(g.mode === "whoami" ? "modeWhoami" : "modeClassic")} (${t(g.diffKey)})`;
       text = `CareerKick ⚽ ${head}\n${sq} ${g.win ? used : "X"}/${g.maxAttempts}`;
     }
     if (navigator.share) navigator.share({ text }).catch(() => {});
@@ -916,7 +917,8 @@
     conn.on("data", (msg) => { if (duel === d) onDuelMessage(msg); });
     conn.on("close", () => {
       if (duel !== d) return;
-      if (game && game.mode === "duel") {
+      // durante il conto alla rovescia (anche di una rivincita) la partita nuova non deve partire senza avversario
+      if (game && game.mode === "duel" && !countdownId) {
         game.oppGone = true; toast(t("opponentLeft"));
         if (!game.over && game.roundOver && !game.closed) closeRound("none"); // stavo aspettando lui
         renderGame();
@@ -925,7 +927,11 @@
     });
   }
 
+  // i messaggi arrivano dal browser dell'altro giocatore: i punteggi finiscono nell'HTML della pagina, quindi si
+  // accettano solo numeri interi (un client modificato potrebbe mandare codice al posto del punteggio)
+  const duelNum = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
   function onDuelMessage(msg) {
+    if (!msg || typeof msg !== "object") return;
     if (msg.t === "hello" && duel.host) {
       // con dataset diversi la sequenza di giocatori non sarebbe la stessa
       if (msg.n !== PLAYERS.length) { send({ t: "mismatch" }); setTimeout(() => duelFail("dataMismatch"), 500); return; }
@@ -933,10 +939,10 @@
     } else if (msg.t === "mismatch") duelFail("dataMismatch");
     else if (msg.t === "start" && !duel.host) beginCountdown(msg);
     else if (msg.t === "score" && game && game.mode === "duel") {
-      game.opp = msg.score; game.oppSolved = msg.solved;
+      game.opp = duelNum(msg.score); game.oppSolved = duelNum(msg.solved);
       if (game.over) renderGame(); else renderHud();
     } else if ((msg.t === "solved" || msg.t === "out") && game && game.mode === "duel" && !game.over) {
-      game.opp = msg.score; game.oppSolved = msg.solved;
+      game.opp = duelNum(msg.score); game.oppSolved = duelNum(msg.solved);
       // può arrivare prima che io sia passato a quel giocatore: lo si applica quando ci arrivo
       if (msg.idx > game.idx) game.oppDone[msg.idx] = msg.t;
       if (msg.idx === game.idx && oppFinished(msg.t)) renderGame(); else renderHud();
@@ -1078,8 +1084,10 @@
       const word = (k) => (" " + k + " ").includes(" " + q + " ");
       const rank = (s) => {
         const [name, ...alias] = s.keys;
-        if (s.keys.includes(q)) return 0;              // nome o soprannome esatto
-        if (word(name)) return 1;                      // parola intera del nome ("messi" in "lionel messi")
+        if (name === q) return 0;                      // nome esatto
+        // soprannome esatto o parola intera del nome ("messi" in "lionel messi") valgono uguale: decide la notorietà,
+        // altrimenti "messi" sceglieva Carlos Ruiz (soprannome "Messi")
+        if (alias.includes(q) || word(name)) return 1;
         if (alias.some(word)) return 2;                // parola intera di un soprannome
         if (name.startsWith(q)) return 3;              // inizio del nome
         if (name.includes(" " + q)) return 4;          // inizio di una parola del nome
