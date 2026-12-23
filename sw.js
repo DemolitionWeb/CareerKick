@@ -16,7 +16,9 @@ const SHELL = [
 // "/" rimanda a "/?lang=…": una risposta arrivata da un rimando non può aprire una pagina (il browser la rifiuta e
 // senza connessione l'app non partiva), quindi si salva una copia pulita della pagina finale
 async function savePage(cache) {
-  const res = await fetch("./");
+  // cache: "reload" salta la cache del browser (10 minuti): dopo un deploy poteva dare la pagina vecchia, che chiede
+  // CSS e JS della versione precedente e senza connessione non partiva
+  const res = await fetch("./", { cache: "reload" });
   if (!res.ok) throw new Error("pagina non disponibile: HTTP " + res.status);
   const body = await res.blob();
   for (const key of ["./", "index.html"]) await cache.put(key, new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8" } }));

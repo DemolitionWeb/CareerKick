@@ -285,6 +285,8 @@
   function norm(s) {
     return s.toLowerCase()
       .replace(/ł/g, "l").replace(/ø/g, "o").replace(/đ/g, "d").replace(/ß/g, "ss").replace(/æ/g, "ae").replace(/ı/g, "i")
+      // lettere islandesi (Guðmundsson, Sigþórsson) e la "Α" greca nel nome di Arda Güler su Wikidata
+      .replace(/ð/g, "d").replace(/þ/g, "th").replace(/α/g, "a")
       .normalize("NFD").replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   }
@@ -497,7 +499,8 @@
       else if (game.oppOut || game.oppGone) closeRound("none");
     } else if (game.mode === "survival") {
       if (!win) game.lives--;
-      if (game.lives <= 0) { stats.bestSurvival = Math.max(stats.bestSurvival, game.solved); saveStats(); }
+      // il record si salva a ogni giocatore, non solo a vite finite: chi tornava alla home a metà partita lo perdeva
+      if (game.solved > stats.bestSurvival) { stats.bestSurvival = game.solved; saveStats(); }
     } else {
       stats.played++;
       if (win) { stats.wins++; stats.streak++; stats.bestStreak = Math.max(stats.bestStreak, stats.streak); } else stats.streak = 0;
@@ -1112,6 +1115,8 @@
     const tk = KEYS.get(game.target);
     return p === game.target || KEYS.get(p)[0] === tk[0] || (tk.includes(q) && KEYS.get(p).includes(q));
   }
+  // il cognome può avere più parole ("van dijk", "del piero", "saint maximin"): vale la parte finale del nome
+  const endsWithName = (name, q) => name === q || name.endsWith(" " + q);
   function pickFromInput() {
     const q = norm($("#guessInput").value);
     if (game.mode === "grid") {
@@ -1120,17 +1125,17 @@
       if (!q) return null;
       const exact = SEARCH.find((s) => s.keys.includes(q));
       if (exact) return exact.p;
-      const bySurname = SEARCH.filter((s) => s.keys[0].split(" ").pop() === q);
+      const bySurname = SEARCH.filter((s) => endsWithName(s.keys[0], q));
       return bySurname.length === 1 ? bySurname[0].p : null;
     }
     if (suggestions.length) { const p = suggestions[selIdx]; return sameAsTarget(p, q) ? game.target : p; }
     if (!q) return null;
     // basta il cognome del giocatore da indovinare, anche se altri lo condividono o lo hanno come soprannome
     // (Carlos Ruiz ha il soprannome "Messi": scrivendo "messi" con Lionel Messi da indovinare vale Lionel Messi)
-    if (KEYS.get(game.target).includes(q) || KEYS.get(game.target)[0].split(" ").pop() === q) return game.target;
+    if (KEYS.get(game.target).includes(q) || endsWithName(KEYS.get(game.target)[0], q)) return game.target;
     const exact = SEARCH.find((s) => s.keys.includes(q));
     if (exact) return exact.p;
-    const bySurname = SEARCH.filter((s) => s.keys[0].split(" ").pop() === q);
+    const bySurname = SEARCH.filter((s) => endsWithName(s.keys[0], q));
     return bySurname.length === 1 ? bySurname[0].p : null;
   }
   function guessFromInput() {
