@@ -290,7 +290,12 @@
       .normalize("NFD").replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   }
-  const SEARCH = PLAYERS.map((p) => ({ p, keys: [p.n, ...p.a].map(norm) }));
+  // apostrofi e trattini si possono anche saltare: "oshea" per O'Shea, "calvertlewin" per Calvert-Lewin.
+  // names = nome normalizzato e, se diverso, lo stesso nome scritto attaccato
+  const SEARCH = PLAYERS.map((p) => {
+    const names = [...new Set([norm(p.n), norm(p.n.replace(/['’`-]/g, ""))])];
+    return { p, names, keys: [names[0], ...p.a.map(norm), ...names.slice(1)] };
+  });
 
   // ---------- random ----------
   function mulberry32(a) {
@@ -887,7 +892,17 @@
     try { await loadPeerJS(); } catch (e) { duelFail("connFailed"); return; }
     if (duel !== d) return;
     d.peer = new Peer(ROOM_PREFIX + d.code);
-    d.peer.on("open", () => { if (duel === d && !d.conn) $("#roomStatus").textContent = t("waitingOpponent"); });
+    d.peer.on("open", () => {
+      d.online = true; d.retries = 0;
+      if (duel === d && !d.conn) $("#roomStatus").textContent = t("waitingOpponent");
+    });
+    // chi esce dal browser per mandare l'invito può perdere il collegamento col server di PeerJS: la stanza si riapre
+    // con lo stesso codice, altrimenti l'invito appena mandato non varrebbe più
+    d.peer.on("disconnected", () => {
+      if (duel !== d || d.conn || !d.online) return;
+      if (++d.retries > 10) { duelFail("connFailed"); return; }
+      setTimeout(() => { if (duel === d && d.peer.disconnected && !d.peer.destroyed) d.peer.reconnect(); }, 2000);
+    });
     d.peer.on("connection", (conn) => {
       if (d.conn) { conn.on("open", () => conn.close()); return; } // stanza già piena
       bindConn(d, conn);
@@ -895,7 +910,7 @@
     d.peer.on("error", (err) => {
       if (duel !== d) return;
       if (err.type === "unavailable-id") createRoom(); // codice già in uso: se ne genera un altro
-      else if (!d.conn) duelFail("connFailed");
+      else if (!d.conn && !(d.online && err.type === "network")) duelFail("connFailed"); // "network": vedi "disconnected"
     });
   }
 
@@ -918,6 +933,14 @@
     d.conn = conn;
     conn.on("open", () => { if (duel === d && !d.host) send({ t: "hello", n: PLAYERS.length }); });
     conn.on("data", (msg) => { if (duel === d) onDuelMessage(msg); });
+    // collegamento mai riuscito (reti che bloccano WebRTC): PeerJS manda solo "error", non "close". Senza questo chi
+    // entra restava su "Connessione…" per sempre e la stanza risultava piena anche per un secondo tentativo
+    conn.on("error", () => {
+      if (duel !== d || d.conn !== conn || conn.open || game) return;
+      if (!d.host) { duelFail("connFailed"); return; }
+      d.conn = null;
+      if (d.peer.disconnected && !d.peer.destroyed) d.peer.reconnect();
+    });
     conn.on("close", () => {
       if (duel !== d) return;
       // durante il conto alla rovescia (anche di una rivincita) la partita nuova non deve partire senza avversario
@@ -1116,7 +1139,8 @@
     return p === game.target || KEYS.get(p)[0] === tk[0] || (tk.includes(q) && KEYS.get(p).includes(q));
   }
   // il cognome può avere più parole ("van dijk", "del piero", "saint maximin"): vale la parte finale del nome
-  const endsWithName = (name, q) => name === q || name.endsWith(" " + q);
+  const NAMES = new Map(SEARCH.map((s) => [s.p, s.names]));
+  const endsWithName = (p, q) => NAMES.get(p).some((name) => name === q || name.endsWith(" " + q));
   function pickFromInput() {
     const q = norm($("#guessInput").value);
     if (game.mode === "grid") {
@@ -1125,17 +1149,17 @@
       if (!q) return null;
       const exact = SEARCH.find((s) => s.keys.includes(q));
       if (exact) return exact.p;
-      const bySurname = SEARCH.filter((s) => endsWithName(s.keys[0], q));
+      const bySurname = SEARCH.filter((s) => endsWithName(s.p, q));
       return bySurname.length === 1 ? bySurname[0].p : null;
     }
     if (suggestions.length) { const p = suggestions[selIdx]; return sameAsTarget(p, q) ? game.target : p; }
     if (!q) return null;
     // basta il cognome del giocatore da indovinare, anche se altri lo condividono o lo hanno come soprannome
     // (Carlos Ruiz ha il soprannome "Messi": scrivendo "messi" con Lionel Messi da indovinare vale Lionel Messi)
-    if (KEYS.get(game.target).includes(q) || endsWithName(KEYS.get(game.target)[0], q)) return game.target;
+    if (KEYS.get(game.target).includes(q) || endsWithName(game.target, q)) return game.target;
     const exact = SEARCH.find((s) => s.keys.includes(q));
     if (exact) return exact.p;
-    const bySurname = SEARCH.filter((s) => endsWithName(s.keys[0], q));
+    const bySurname = SEARCH.filter((s) => endsWithName(s.p, q));
     return bySurname.length === 1 ? bySurname[0].p : null;
   }
   function guessFromInput() {
