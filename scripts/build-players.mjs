@@ -271,9 +271,10 @@ async function main() {
       const start = date(r.start), end = date(r.end);
       if (!start) continue;
       const p = players.get(qid(r.player.value));
-      // arrivo prima della nascita o quasi (Akwá 1804, Roberto Carlos all'Anzhi nell'anno 1): data sbagliata su Wikidata.
+      // arrivo prima dei 14 anni: data sbagliata su Wikidata (Akwá 1804, Ander Herrera al Manchester United nel 1984)
+      // oppure anni nelle giovanili segnati come prima squadra (Adama Traoré al Barcellona nel 2004, a 8 anni).
       // Il periodo si scarta, e se Wikipedia lo elenca torna da lì con gli anni giusti
-      if (Number(start.slice(0, 4)) < (p.b ?? 1900) + 5) continue;
+      if (Number(start.slice(0, 4)) < (p.b ?? 1900) + 14) continue;
       const team = qid(r.team.value);
       const num = (b) => (b && /^\d+$/.test(b.value) ? Number(b.value) : null);
       (p.stints ??= []).push({

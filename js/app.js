@@ -864,6 +864,9 @@
     return peerjsLoading;
   }
   const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+  // impronta dei dati: con il solo numero di giocatori due versioni diverse ma con lo stesso totale (è successo tra il
+  // 3 e il 6/11/2026: 5168 in tutte e due) passavano il controllo e i due avevano giocatori diversi da indovinare
+  const dataSig = () => PLAYERS.length + "-" + hash(JSON.stringify(PLAYERS)).toString(36);
   const send = (msg) => { if (duel && duel.conn && duel.conn.open) duel.conn.send(msg); };
 
   function openLobby(code) {
@@ -931,7 +934,7 @@
 
   function bindConn(d, conn) {
     d.conn = conn;
-    conn.on("open", () => { if (duel === d && !d.host) send({ t: "hello", n: PLAYERS.length }); });
+    conn.on("open", () => { if (duel === d && !d.host) send({ t: "hello", n: dataSig() }); });
     conn.on("data", (msg) => { if (duel === d) onDuelMessage(msg); });
     // collegamento mai riuscito (reti che bloccano WebRTC): PeerJS manda solo "error", non "close". Senza questo chi
     // entra restava su "Connessione…" per sempre e la stanza risultava piena anche per un secondo tentativo
@@ -960,7 +963,7 @@
     if (!msg || typeof msg !== "object") return;
     if (msg.t === "hello" && duel.host) {
       // con dataset diversi la sequenza di giocatori non sarebbe la stessa
-      if (msg.n !== PLAYERS.length) { send({ t: "mismatch" }); setTimeout(() => duelFail("dataMismatch"), 500); return; }
+      if (msg.n !== dataSig()) { send({ t: "mismatch" }); setTimeout(() => duelFail("dataMismatch"), 500); return; }
       startMatch();
     } else if (msg.t === "mismatch") duelFail("dataMismatch");
     else if (msg.t === "start" && !duel.host) beginCountdown(msg);
