@@ -86,7 +86,8 @@
   };
   function whoamiClues(p) {
     const st = p.c.map(([id, , from, to, apps, goals]) => ({ id, from, to, apps, goals }));
-    const last = st.reduce((a, s) => (s.from > a.from ? s : a));
+    // a parità di anno di arrivo vale l'ultimo della lista: è quello ancora aperto
+    const last = st.reduce((a, s) => (s.from >= a.from ? s : a));
     // l'uscita manca solo nell'ultimo periodo e vuol dire "ancora lì" oppure "data ignota" (spesso per chi si è ritirato):
     // "a oggi" solo se il periodo è recente o il giocatore ha l'età per giocare ancora
     const open = last.to == null && (last.from >= CUR_YEAR - 4 || p.b >= CUR_YEAR - 36);
