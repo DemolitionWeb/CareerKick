@@ -4,7 +4,7 @@ const I18N = {
     langName: "Italiano",
     tagline: "Indovina il calciatore",
     seoTitle: "Indovina il calciatore: quiz dalla carriera e Chi sono? | CareerKick",
-    seoDesc: "Quiz calcio gratis: indovina il calciatore dalla sua carriera, club dopo club, o con 3 indizi nel gioco Chi sono? Oltre 5.000 giocatori di Serie A, Premier League, LaLiga e altri 7 campionati. Sfida del giorno e sfida 1v1.",
+    seoDesc: "Indovina il calciatore dai club della sua carriera o da 3 indizi. Quiz gratis, senza registrazione: oltre 5.000 giocatori, sfida del giorno e 1v1.",
     aboutTitle: "Come si gioca",
     aboutText: "CareerKick è un quiz di calcio gratis con due giochi. In Indovina dalla carriera vedi i club di un calciatore, con gli anni, e devi dire chi è: ogni tentativo sbagliato svela un nuovo indizio. In Chi sono? il calciatore si descrive in 3 indizi, dal più difficile al più facile, e prima lo indovini più punti fai.",
     aboutText2: "Ci sono oltre 5.000 giocatori dal 1995 a oggi, presi da Serie A, Premier League, LaLiga, Bundesliga, Ligue 1, Primeira Liga, Eredivisie e dai campionati di Belgio, Svizzera e Grecia. Scegli la difficoltà e i campionati, poi gioca da solo, alla sfida del giorno o contro un amico.",
