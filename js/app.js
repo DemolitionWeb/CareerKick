@@ -349,6 +349,14 @@
     return unseen.concat(shuffle(old.slice(0, half)), old.slice(half));
   }
 
+  // Sfida del giorno: il gruppo si mescola con un seme fisso, uguale per tutti, e ogni giorno si va avanti di un posto.
+  // Estraendo a sorte ogni giorno per conto suo lo stesso giocatore poteva tornare dopo pochi giorni
+  // (con i dati di dicembre 2026 Piqué usciva il 7 e il 9 giugno 2027): così torna solo a giro finito.
+  function dailyPlayer(pool, day) {
+    const n = Math.round(Date.parse(day + "T00:00:00Z") / 86400000), len = pool.length;
+    return shuffle(pool.slice(), mulberry32(hash("giorno-" + Math.floor(n / len))))[n % len];
+  }
+
   // ---------- UI helpers ----------
   let toastTimer;
   function toast(msg) {
@@ -427,7 +435,7 @@
       if (store.get("daily_" + todayKey(), null)) { toast(t("dailyDone") + " · " + t("dailyNext")); return; }
       // la sfida del giorno ignora i filtri: deve essere uguale per tutti
       const pool = buildPool("medium", true);
-      queue = [pool[Math.floor(mulberry32(hash(todayKey()))() * pool.length)]];
+      queue = [dailyPlayer(pool, todayKey())];
     } else {
       const pool = buildPool(diffKey);
       if (!pool.length) { toast(t("poolEmpty")); return; }
