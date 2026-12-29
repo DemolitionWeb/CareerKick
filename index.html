@@ -60,8 +60,14 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <!-- i caratteri non bloccano la pagina: finché non arrivano si legge con quelli del dispositivo (display=swap) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/style.css?v=dev">
+  <!-- defer: la pagina si vede prima che gli script siano pronti; l'ordine resta questo -->
+  <script defer src="js/i18n.js?v=dev"></script>
+  <script defer src="js/data.js?v=dev" fetchpriority="low"></script>
+  <script defer src="js/club-countries.js?v=dev"></script>
+  <script defer src="js/app.js?v=dev"></script>
 </head>
 <body>
   <div id="app">
@@ -287,10 +293,5 @@
 
     <div class="toast" id="toast" role="status"></div>
   </div>
-
-  <script src="js/i18n.js?v=dev"></script>
-  <script src="js/data.js?v=dev"></script>
-  <script src="js/club-countries.js?v=dev"></script>
-  <script src="js/app.js?v=dev"></script>
 </body>
 </html>

@@ -58,7 +58,9 @@ svg.ic { width: 22px; height: 22px; flex: none; display: block; }
 .lang-select:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--accent); }
 
 .screen { display: none; }
-.screen.active { display: block; animation: fade .2s ease; }
+.screen.active { display: block; }
+/* la dissolvenza vale solo passando da una schermata all'altra: all'apertura il testo deve vedersi subito */
+#app.moved .screen.active { animation: fade .2s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
 
 /* ---------- home: blocco rosso con il titolo ---------- */
