@@ -314,6 +314,39 @@
   }
   function todayKey() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
+  // ---------- giorni di fila ----------
+  // un giorno conta se si è finita la sfida del giorno o la griglia. Si ricava dalle partite già salvate, senza un
+  // contatore a parte: così chi giocava prima che esistesse la serie si ritrova i suoi giorni
+  function playedDays() {
+    const days = new Set();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const m = /^ck_(daily|grid)_(\d{4}-\d{2}-\d{2})$/.exec(localStorage.key(i));
+        if (!m) continue;
+        const saved = store.get(m[1] + "_" + m[2], null);
+        if (saved && (m[1] === "daily" || saved.done)) days.add(Math.round(Date.parse(m[2] + "T00:00:00Z") / 86400000));
+      }
+    } catch (e) { /* localStorage non disponibile: nessuna serie */ }
+    return days;
+  }
+  function dayStreak() {
+    const days = playedDays(), today = Math.round(Date.parse(todayKey() + "T00:00:00Z") / 86400000);
+    // chi non ha ancora giocato oggi conserva la serie fino a mezzanotte
+    let d = days.has(today) ? today : today - 1, current = 0, best = 0;
+    while (days.has(d)) { current++; d--; }
+    for (const start of days) {
+      if (days.has(start - 1)) continue;
+      let n = 1;
+      while (days.has(start + n)) n++;
+      best = Math.max(best, n);
+    }
+    return { current, best };
+  }
+  function dayStreakHtml() {
+    const n = dayStreak().current;
+    return n > 1 ? `<div class="end-sub">🔥 ${esc(t("dayStreakNow", { n }))}</div>` : "";
+  }
+
   // ---------- pool ----------
   // cfg: i filtri dei campionati; nella sfida 1v1 sono quelli dell'host, non quelli salvati su questo dispositivo
   function leagueOk(p, cfg) {
@@ -650,6 +683,7 @@
     panel.innerHTML = `<div class="end-title">${esc(title)}</div>
       <div class="end-name">${esc(t("answer", { name: g.target.n }))}</div>
       ${sub ? `<div class="end-sub">${esc(sub)}</div>` : ""}
+      ${g.mode === "daily" ? dayStreakHtml() : ""}
       <div class="end-actions"></div>`;
     addButtons(panel, buttons);
   }
@@ -668,7 +702,7 @@
     if (g.mode === "grid") {
       const sq = [0, 1, 2].map((r) => [0, 1, 2].map((c) => { const x = g.cells[r * 3 + c]; return x && x.ok ? "🟩" : x ? "🟥" : "⬜"; }).join("")).join("\n");
       const rar = gridRarity();
-      text = `CareerKick ⚽ ${t("modeGrid")} ${g.day}\n${sq}\n${gridCorrect()}/9${rar != null ? ` · ${t("gridRarity")} ${rar}` : ""}\ncareerkick.it`;
+      text = `CareerKick ⚽ ${t("modeGrid")} ${g.day}\n${sq}\n${gridCorrect()}/9${rar != null ? ` · ${t("gridRarity")} ${rar}` : ""}`;
     } else if (g.mode === "survival") text = `CareerKick ⚽ ${t("modeSurvival")} (${t(g.diffKey)}): ${g.solved} 🏆 ${g.score} ${t("points")}`;
     else {
       const sq = g.marks.map((m) => (m === "ok" ? "🟩" : m === "wrong" ? "🟥" : "⬜")).join("");
@@ -676,6 +710,7 @@
       const head = g.mode === "daily" ? `${t("modeDaily")} ${g.day}` : `${t(g.mode === "whoami" ? "modeWhoami" : "modeClassic")} (${t(g.diffKey)})`;
       text = `CareerKick ⚽ ${head}\n${sq} ${g.win ? used : "X"}/${g.maxAttempts}`;
     }
+    text += "\nhttps://careerkick.it";
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(t("copied")), () => toast(text));
     else toast(text);
@@ -845,6 +880,7 @@
       <div class="end-name">${esc(t("gridRarity"))}: ${rar == null ? "—" : rar}</div>
       <div class="end-sub">${esc(t("gridRarityHelp"))}</div>
       <div class="end-sub">${esc(t("gridNext"))}</div>
+      ${dayStreakHtml()}
       <div class="end-actions"></div>`;
     addButtons(panel, [["share", "primary", share], ["home", "", goHome]]);
   }
@@ -1187,7 +1223,8 @@
   // ---------- stats ----------
   function openStats() {
     const rate = stats.played ? Math.round((stats.wins / stats.played) * 100) : 0;
-    const items = [["played", stats.played], ["wins", stats.wins], ["winRate", rate + "%"],
+    const days = dayStreak();
+    const items = [["dayStreak", days.current], ["bestDayStreak", days.best], ["played", stats.played], ["wins", stats.wins], ["winRate", rate + "%"],
       ["streak", stats.streak], ["bestStreak", stats.bestStreak], ["bestSurvival", stats.bestSurvival]];
     $("#statsGrid").innerHTML = items.map(([k, v]) => `<div><b>${v}</b><small>${esc(t(k))}</small></div>`).join("");
     $("#statsSheet").hidden = false;
