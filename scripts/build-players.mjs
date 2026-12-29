@@ -20,7 +20,7 @@
  * Scrive anche js/club-countries.js con il paese di ogni club, usato dagli indizi della modalità "Chi sono?".
  * Per rigenerare solo quello dai club già in js/data.js:  node scripts/build-players.mjs --countries-only
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { fetchWikipediaCareers } from "./wikipedia-careers.mjs";
 
@@ -50,6 +50,7 @@ const SPARSE_LEAGUES = new Set(["PT", "NL", "BE", "CH", "GR"]);
 // così aggiungere campionati minori non cambia la difficoltà dei giocatori che c'erano già
 const BIG5 = new Set(["SA", "PL", "LL", "BL", "L1"]);
 const NOW = new Date().getFullYear() + new Date().getMonth() / 12;
+const TODAY = new Date().toISOString().slice(0, 10);
 const NATIONAL_TEAM = "Q6979593";
 const SPECIAL_NATIONS = { Q21: "ENG", Q25: "WAL", Q22: "SCO", Q26: "NIR" };
 // squadre giovanili, riserve e nazionali da escludere dal percorso
@@ -170,7 +171,15 @@ function frac(iso) {
   return md === "01-01" ? y + 0.5 : y + (Number(iso.slice(5, 7)) - 1) / 12;
 }
 
+// giocatori del file attuale: servono ad accorgersi di chi sparisce dopo una risposta incompleta di Wikidata
+function previousPlayers() {
+  if (!existsSync(OUT)) return [];
+  const m = readFileSync(OUT, "utf8").match(/const PLAYERS = (\[.*\])\.map\(/);
+  return m ? JSON.parse(m[1]) : [];
+}
+
 async function main() {
+  const previous = previousPlayers();
   // 0) squadre partecipanti a ogni stagione dei campionati
   const seasons = {}; // code -> { years: Set, teams: Map(team -> Set(anno di inizio stagione)), last }
   for (const [leagueQ, code] of [...Object.entries(LEAGUES), ...Object.entries(LEAGUE_ALIASES)]) {
@@ -214,20 +223,37 @@ async function main() {
       }`);
     rows.forEach((r) => players.set(qid(r.player.value), { sl: Number(r.sl.value) }));
   }
+  // Wikidata a volte risponde senza errori ma con righe mancanti (il 28/12/2026 sparivano 235 giocatori, tra cui
+  // Haidara e Harit): chi c'era già e non è stato trovato si cerca di nuovo per id, con le stesse condizioni
+  const belowFame = new Set(); // spariti per un motivo valido: meno pagine Wikipedia della soglia
+  const lost = previous.map((p) => p.q).filter((q) => !players.has(q));
+  for (const batch of chunk(lost, 150)) {
+    const rows = await sparql(`
+      SELECT DISTINCT ?player ?sl WHERE {
+        VALUES ?player { ${batch.map((q) => "wd:" + q).join(" ")} }
+        ?player wdt:P106 wd:Q937857 ; wikibase:sitelinks ?sl .
+        FILTER NOT EXISTS { ?player wdt:P21 wd:Q6581072 }
+      }`);
+    for (const r of rows) {
+      const q = qid(r.player.value), sl = Number(r.sl.value);
+      if (sl >= MIN_SITELINKS) players.set(q, { sl }); else belowFame.add(q);
+    }
+  }
+  if (lost.length) console.log(`  ${lost.length} giocatori di prima non trovati, ${lost.filter((q) => players.has(q)).length} ripresi per id`);
   console.log(`  ${players.size} giocatori unici`);
 
   const ids = [...players.keys()];
   const teams = new Set();
 
   // 2) dati anagrafici, alias e carriere, a blocchi
-  for (const [i, batch] of chunk(ids, 150).entries()) {
-    console.log(`Blocco ${i + 1}/${Math.ceil(ids.length / 150)}…`);
+  async function loadPlayers(batch) {
     const values = batch.map((q) => "wd:" + q).join(" ");
 
     const info = await sparql(`
-      SELECT ?player ?name ?birth ?nat ?natIso ?cit ?citIso ?posLabel WHERE {
+      SELECT ?player ?name ?mul ?birth ?nat ?natIso ?cit ?citIso ?posLabel WHERE {
         VALUES ?player { ${values} }
         OPTIONAL { ?player rdfs:label ?name FILTER(lang(?name) = "en") }
+        OPTIONAL { ?player rdfs:label ?mul FILTER(lang(?mul) = "mul") }
         OPTIONAL { ?player wdt:P569 ?birth }
         OPTIONAL { ?player wdt:P1532 ?nat OPTIONAL { ?nat wdt:P297 ?natIso } }
         OPTIONAL { ?player wdt:P27 ?cit OPTIONAL { ?cit wdt:P297 ?citIso } }
@@ -235,7 +261,9 @@ async function main() {
       } ORDER BY ?player ?birth ?nat ?natIso ?cit ?citIso`); // ordine fisso: con più valori vince sempre lo stesso
     for (const r of info) {
       const p = players.get(qid(r.player.value));
-      if (r.name && !p.n) p.n = r.name.value;
+      // quando il nome è uguale in tutte le lingue Wikidata lo tiene solo in "mul" (Lionel Messi, Xavi)
+      const name = r.name || r.mul;
+      if (name && !p.n) p.n = name.value;
       if (r.birth && !p.b) p.b = Number(r.birth.value.slice(0, 4));
       const natQ = r.nat && qid(r.nat.value);
       p.nat ??= SPECIAL_NATIONS[natQ] || r.natIso?.value || undefined;
@@ -269,7 +297,7 @@ async function main() {
     const date = (b) => (b && /^\d{4}-\d{2}-\d{2}/.test(b.value) ? b.value : null);
     for (const r of career) {
       const start = date(r.start), end = date(r.end);
-      if (!start) continue;
+      if (!start || start.slice(0, 10) > TODAY) continue; // i trasferimenti già annunciati entrano quando iniziano
       const p = players.get(qid(r.player.value));
       // arrivo prima dei 14 anni: data sbagliata su Wikidata (Akwá 1804, Ander Herrera al Manchester United nel 1984)
       // oppure anni nelle giovanili segnati come prima squadra (Adama Traoré al Barcellona nel 2004, a 8 anni).
@@ -284,17 +312,29 @@ async function main() {
       teams.add(team);
     }
   }
+  for (const [i, batch] of chunk(ids, 150).entries()) {
+    console.log(`Blocco ${i + 1}/${Math.ceil(ids.length / 150)}…`);
+    await loadPlayers(batch);
+  }
+  // stesso motivo di sopra: chi è rimasto senza un dato indispensabile si chiede di nuovo, a blocchi più piccoli
+  const hollow = ids.filter((q) => { const p = players.get(q); return !p.n || !p.b || !p.poss || !p.stints; });
+  for (const [i, batch] of chunk(hollow, 50).entries()) {
+    console.log(`Dati incompleti, blocco ${i + 1}/${Math.ceil(hollow.length / 50)}…`);
+    for (const q of batch) players.set(q, { sl: players.get(q).sl });
+    await loadPlayers(batch);
+  }
 
   // club che Wikidata non ha (o ha senza data d'inizio, quindi scartati sopra), presi dall'infobox di Wikipedia.
   // Se Wikipedia non risponde si va avanti con i soli dati di Wikidata, come prima.
-  let wp = new Map();
-  try { wp = await fetchWikipediaCareers([...players.keys()]); } catch (e) { console.warn(`  Wikipedia non raggiungibile (${e.message}): solo Wikidata`); }
+  let wp = new Map(), wpOk = true;
+  try { wp = await fetchWikipediaCareers([...players.keys()]); } catch (e) { wpOk = false; console.warn(`  Wikipedia non raggiungibile (${e.message}): solo Wikidata`); }
   let wpAdded = 0;
   for (const [id, rows] of wp) {
     const p = players.get(id);
     if (!p) continue;
     const have = p.stints ? p.stints.slice() : [];
     for (const r of rows) {
+      if (r.from > Math.floor(NOW)) continue;
       // stesso club in anni vicini (±1) = stesso periodo: vale quello di Wikidata, che ha date più precise
       const same = have.some((s) => s.team === r.team && Math.floor(s.a) <= (r.to ?? 9999) + 1 && (s.b == null ? 9999 : Math.floor(s.b)) >= r.from - 1);
       if (same) continue;
@@ -339,9 +379,11 @@ async function main() {
     const labels = await sparql(`
       SELECT ?team ?label WHERE {
         VALUES ?team { ${values} }
-        ?team rdfs:label ?label FILTER(lang(?label) IN (${LANGS.map((l) => `"${l}"`).join(",")}))
+        ?team rdfs:label ?label FILTER(lang(?label) IN (${[...LANGS, "mul"].map((l) => `"${l}"`).join(",")}))
       }`);
     for (const r of labels) (clubs[qid(r.team.value)] ??= {})[r.label["xml:lang"]] = shortName(r.label.value);
+    // "mul" vale per tutte le lingue: fa da nome inglese quando quello manca, che è il nome di riserva del gioco
+    for (const q of batch) if (clubs[q]?.mul) { clubs[q].en ??= clubs[q].mul; delete clubs[q].mul; }
     const leagues = await sparql(`
       SELECT ?team ?league WHERE { VALUES ?team { ${values} } ?team wdt:P118 ?league }`);
     for (const r of leagues) {
@@ -368,6 +410,7 @@ async function main() {
 
   // 4) pulizia e assemblaggio
   const out = [];
+  const explained = new Set(belowFame); // usciti per una regola del gioco, non per dati mancanti
   for (const [id, p] of players) {
     p.pos = POSITION_FIX[id] || mainPosition(p.poss);
     if (!p.n || !p.b || !p.pos || !p.stints) continue;
@@ -399,12 +442,27 @@ async function main() {
       while (row.length > 3 && row[row.length - 1] == null) row.pop();
       return row;
     }), clubs);
-    if (c.length < 2 || c[c.length - 1][2] < SINCE) continue;
-    if (!c.some((x) => x[1] !== "X")) continue;
+    if (c.length < 2 || c[c.length - 1][2] < SINCE || !c.some((x) => x[1] !== "X")) {
+      if (wpOk) explained.add(id); // senza Wikipedia "un solo club" può voler dire carriera incompleta
+      continue;
+    }
     out.push({ q: id, n: p.n, nat: p.nat || p.cit || "", pos: p.pos, b: p.b, sl: p.sl, c,
       // i 6 soprannomi più corti (di solito quelli usati davvero, "Kaká", "Pato"), in ordine fisso
       a: [...(p.a || [])].filter((x) => x !== p.n && x.length > 2)
         .sort((x, y) => x.length - y.length || (x < y ? -1 : x > y ? 1 : 0)).slice(0, 6) });
+  }
+
+  // chi sparisce senza una regola che lo spieghi è un dato perso: con un giocatore famoso (tier 1) o più dell'1% del
+  // totale ci si ferma prima di scrivere. Il controllo del workflow sul numero totale (10%) non se ne accorgeva.
+  // Se la mancanza è vera (voce cancellata o unita su Wikidata) si rilancia con --accept-missing yes.
+  const present = new Set(out.map((p) => p.q));
+  const gone = previous.filter((p) => !present.has(p.q));
+  const unexplained = gone.filter((p) => !explained.has(p.q));
+  console.log(`Usciti: ${gone.length}, di cui senza spiegazione ${unexplained.length}`, unexplained.map((p) => p.n).slice(0, 30));
+  const famous = gone.filter((p) => p.tier === 1 && explained.has(p.q));
+  if (famous.length) console.log("Famosi usciti per le regole del gioco:", famous.map((p) => p.n));
+  if (!args["accept-missing"] && (unexplained.some((p) => p.tier === 1) || unexplained.length > previous.length * 0.01)) {
+    throw new Error(`Dati incompleti: ${unexplained.length} giocatori spariti senza motivo, file non scritto`);
   }
 
   // notorietà: percentili sui sitelinks dei giocatori dei 5 grandi campionati (top 20% = tier 1, poi 30% = tier 2,

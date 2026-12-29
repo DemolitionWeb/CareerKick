@@ -28,7 +28,9 @@ async function api(base, params, attempt = 1) {
     const res = await fetch(url, { headers: { "User-Agent": UA } });
     if (res.status === 429 || res.status >= 500) throw new Error("HTTP " + res.status);
     const json = await res.json();
-    if (json.error?.code === "maxlag") throw new Error("maxlag");
+    // gli errori (maxlag, limite di richieste, errori interni) arrivano con HTTP 200: senza riprovare, i 50 giocatori
+    // del blocco restavano senza la carriera di Wikipedia e nessuno se ne accorgeva
+    if (json.error) throw new Error(json.error.code);
     await sleep(300); // gentilezza verso i servizi pubblici
     return json;
   } catch (e) {
@@ -48,13 +50,13 @@ export function parseYears(text) {
 }
 const num = (text) => { const m = (text || "").replace(/<[^>]*>/g, "").match(/^\s*\(?\s*(\d{1,4})\s*\)?/); return m ? Number(m[1]) : null; };
 
-// righe "| clubs3 = → [[ACF Fiorentina|Fiorentina]] (loan)" con i loro years3, caps3, goals3
+// righe "| clubs3 = → [[ACF Fiorentina|Fiorentina]] (loan)" con i loro years3, caps3, goals3; molte voci hanno più campi
+// sulla stessa riga ("| years1 = 2002–2003 | clubs1 = [[Real Madrid C]] | caps1 = 16"). Prima di dividere si tolgono
+// le "|" interne: dei link resta solo il titolo, nei template diventano spazi
 export function parseInfobox(text) {
   const fields = {};
-  for (const l of text.split("\n")) {
-    const m = l.match(/^\s*\|\s*(clubs|years|caps|goals)(\d+)\s*=\s*(.*)$/);
-    if (m) (fields[m[2]] ??= {})[m[1]] = m[3];
-  }
+  const flat = text.replace(/\[\[([^\]|\n]*)\|[^\]\n]*\]\]/g, "[[$1]]").replace(/\{\{[^{}\n]*\}\}/g, (x) => x.replace(/\|/g, " "));
+  for (const m of flat.matchAll(/\|[ \t]*(clubs|years|caps|goals)(\d+)[ \t]*=[ \t]*([^|\n]*)/g)) (fields[m[2]] ??= {})[m[1]] = m[3];
   const out = [];
   for (const k of Object.keys(fields).sort((a, b) => a - b)) {
     const f = fields[k];
