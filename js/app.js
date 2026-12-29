@@ -293,10 +293,18 @@
   }
   // apostrofi e trattini si possono anche saltare: "oshea" per O'Shea, "calvertlewin" per Calvert-Lewin.
   // names = nome normalizzato e, se diverso, lo stesso nome scritto attaccato
-  const SEARCH = PLAYERS.map((p) => {
-    const names = [...new Set([norm(p.n), norm(p.n.replace(/['’`-]/g, ""))])];
-    return { p, names, keys: [names[0], ...p.a.map(norm), ...names.slice(1)] };
-  });
+  // L'indice si calcola quando si entra in una partita (vedi show), non all'apertura: sul telefono la rallentava
+  let searchCache = null;
+  function searchIndex() {
+    if (searchCache) return searchCache;
+    const list = PLAYERS.map((p) => {
+      const names = [...new Set([norm(p.n), norm(p.n.replace(/['’`-]/g, ""))])];
+      return { p, names, keys: [names[0], ...p.a.map(norm), ...names.slice(1)] };
+    });
+    searchCache = { list, byPlayer: new Map(list.map((s) => [s.p, s])) };
+    return searchCache;
+  }
+  const keysOf = (p) => searchIndex().byPlayer.get(p).keys;
 
   // ---------- random ----------
   function mulberry32(a) {
@@ -398,15 +406,18 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
   }
   function show(screen) {
+    $("#app").classList.add("moved");
     document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === "screen-" + screen));
     $("#btnBack").hidden = screen === "home";
     window.scrollTo(0, 0);
+    if (screen === "game") setTimeout(searchIndex, 100); // dopo aver mostrato la partita, prima che si scriva
   }
   function applyI18n() {
     document.documentElement.lang = settings.lang;
     // il Worker legge questo cookie per mandare chi apre careerkick.it/ alla lingua scelta (solo la lingua, nient'altro)
     try { document.cookie = "ck_lang=" + settings.lang + "; Path=/; Max-Age=31536000; SameSite=Lax; Secure"; } catch (e) { /* ignora */ }
-    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    // la pagina arriva già tradotta dal Worker: riscrivere testi uguali la farebbe ridisegnare tutta all'apertura
+    document.querySelectorAll("[data-i18n]").forEach((el) => { const s = t(el.dataset.i18n); if (el.textContent !== s) el.textContent = s; });
     document.title = t("seoTitle");
     document.querySelector('meta[name="description"]').content = t("seoDesc");
     // canonical: la versione ?lang= se si è arrivati da lì, altrimenti la pagina principale
@@ -1170,7 +1181,7 @@
         if (name.includes(" " + q)) return 4;          // inizio di una parola del nome
         return 5;                                      // inizio di un soprannome
       };
-      suggestions = SEARCH
+      suggestions = searchIndex().list
         .filter((s) => s.keys.some((k) => k.startsWith(q) || k.includes(" " + q)))
         .map((s) => ({ s, r: rank(s) }))
         .sort((a, b) => a.r - b.r || a.s.p.tier - b.s.p.tier || a.s.p.n.localeCompare(b.s.p.n))
@@ -1184,33 +1195,31 @@
   // due giocatori possono avere lo stesso nome (Luis Suárez, Jorginho, Fred) o un soprannome uguale al nome di un
   // altro ("Adriano"): se quello che ha scritto o scelto il giocatore vale anche per il giocatore da indovinare,
   // la risposta è giusta, invece di prendere il primo omonimo in ordine alfabetico
-  const KEYS = new Map(SEARCH.map((s) => [s.p, s.keys]));
   function sameAsTarget(p, q) {
-    const tk = KEYS.get(game.target);
-    return p === game.target || KEYS.get(p)[0] === tk[0] || (tk.includes(q) && KEYS.get(p).includes(q));
+    const tk = keysOf(game.target);
+    return p === game.target || keysOf(p)[0] === tk[0] || (tk.includes(q) && keysOf(p).includes(q));
   }
   // il cognome può avere più parole ("van dijk", "del piero", "saint maximin"): vale la parte finale del nome
-  const NAMES = new Map(SEARCH.map((s) => [s.p, s.names]));
-  const endsWithName = (p, q) => NAMES.get(p).some((name) => name === q || name.endsWith(" " + q));
+  const endsWithName = (p, q) => searchIndex().byPlayer.get(p).names.some((name) => name === q || name.endsWith(" " + q));
   function pickFromInput() {
     const q = norm($("#guessInput").value);
     if (game.mode === "grid") {
       // nella griglia non c'è un giocatore da indovinare: vale il suggerimento scelto o un nome esatto
       if (suggestions.length) return suggestions[selIdx];
       if (!q) return null;
-      const exact = SEARCH.find((s) => s.keys.includes(q));
+      const exact = searchIndex().list.find((s) => s.keys.includes(q));
       if (exact) return exact.p;
-      const bySurname = SEARCH.filter((s) => endsWithName(s.p, q));
+      const bySurname = searchIndex().list.filter((s) => endsWithName(s.p, q));
       return bySurname.length === 1 ? bySurname[0].p : null;
     }
     if (suggestions.length) { const p = suggestions[selIdx]; return sameAsTarget(p, q) ? game.target : p; }
     if (!q) return null;
     // basta il cognome del giocatore da indovinare, anche se altri lo condividono o lo hanno come soprannome
     // (Carlos Ruiz ha il soprannome "Messi": scrivendo "messi" con Lionel Messi da indovinare vale Lionel Messi)
-    if (KEYS.get(game.target).includes(q) || endsWithName(game.target, q)) return game.target;
-    const exact = SEARCH.find((s) => s.keys.includes(q));
+    if (keysOf(game.target).includes(q) || endsWithName(game.target, q)) return game.target;
+    const exact = searchIndex().list.find((s) => s.keys.includes(q));
     if (exact) return exact.p;
-    const bySurname = SEARCH.filter((s) => endsWithName(s.p, q));
+    const bySurname = searchIndex().list.filter((s) => endsWithName(s.p, q));
     return bySurname.length === 1 ? bySurname[0].p : null;
   }
   function guessFromInput() {
