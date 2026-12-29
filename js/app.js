@@ -380,7 +380,10 @@
     let canon = document.querySelector('link[rel="canonical"]');
     if (!canon) { canon = document.createElement("link"); canon.rel = "canonical"; document.head.appendChild(canon); }
     canon.href = "https://careerkick.it/" + (langParam() ? "?lang=" + langParam() : "");
-    document.querySelectorAll(".lang-links a").forEach((a) => a.toggleAttribute("aria-current", a.hreflang === settings.lang));
+    document.querySelectorAll(".lang-links a").forEach((a) => {
+      // il valore vuoto per i lettori di schermo vale "false": serve "page"
+      if (a.hreflang === settings.lang) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
     $("#guessInput").placeholder = t("guessPh");
     $("#roomInput").placeholder = t("roomCodePh");
   }

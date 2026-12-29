@@ -165,6 +165,20 @@ export function mergeDuplicateClubs(rows, clubs) {
   return out;
 }
 
+// lo stesso periodo a volte c'è due volte con l'anno di arrivo diverso (Reyes all'Atlético 2007-2012 e 2009-2012, 103 presenze
+// in tutti e due). Se un periodo è dentro l'altro, nello stesso club, e le statistiche sono uguali o mancano in uno dei due,
+// resta solo il più lungo. Con statistiche diverse non si sa quale sia giusto e restano tutti e due.
+export function mergeNestedSpells(rows) {
+  const out = [], to = (r) => r[3] ?? Infinity;
+  for (const row of rows) {
+    const i = out.findIndex((r) => r[0] === row[0] && row[2] < to(r) && to(row) <= to(r) &&
+      (r[4] == null || row[4] == null || (r[4] === row[4] && r[5] === row[5])));
+    if (i < 0) { out.push(row); continue; }
+    if (out[i][4] == null && row[4] != null) out[i] = [...out[i].slice(0, 3), out[i][3] ?? null, ...row.slice(4)];
+  }
+  return out;
+}
+
 // data ISO → anno con decimali; una data al 1° gennaio di solito ha solo l'anno, la si porta a luglio
 function frac(iso) {
   const y = Number(iso.slice(0, 4)), md = iso.slice(5, 10);
@@ -432,7 +446,7 @@ async function main() {
     // a parità di arrivo (date con solo l'anno) prima il periodo già chiuso, poi quello ancora aperto
     const stints = [...byKey.values()].sort((x, y) => x.a - y.a || end(x) - end(y) || (x.team < y.team ? -1 : x.team > y.team ? 1 : 0));
     // [club, campionato, anno arrivo, anno uscita, presenze, gol]; null = dato assente (uscita null = ancora lì o ignota)
-    const c = mergeDuplicateClubs(stints.map((s, i) => {
+    const c = mergeNestedSpells(mergeDuplicateClubs(stints.map((s, i) => {
       const next = stints[i + 1]?.a;
       const end = s.b ?? next ?? NOW;
       const [apps, goals] = cleanStats(p.pos, Math.ceil(end - s.a), s.apps, s.goals);
@@ -441,7 +455,7 @@ async function main() {
         s.b != null ? Math.floor(s.b) : next != null ? Math.floor(next) : null, apps, goals];
       while (row.length > 3 && row[row.length - 1] == null) row.pop();
       return row;
-    }), clubs);
+    }), clubs));
     if (c.length < 2 || c[c.length - 1][2] < SINCE || !c.some((x) => x[1] !== "X")) {
       if (wpOk) explained.add(id); // senza Wikipedia "un solo club" può voler dire carriera incompleta
       continue;
