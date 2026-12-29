@@ -306,7 +306,10 @@ h3::before, .section-title::before { content: ""; width: 4px; height: 17px; back
 .sheet-backdrop[hidden] { display: none; }
 .sheet { background: var(--bg-2); width: 100%; max-width: 560px; border-top: 4px solid var(--red); padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); animation: up .2s ease; }
 @keyframes up { from { transform: translateY(30px); opacity: 0; } }
-.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+/* prima riga: i giorni di fila, due riquadri larghi; sotto gli altri sei, tre per riga */
+.stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.stats-grid div { grid-column: span 2; }
+.stats-grid div:nth-child(-n+2) { grid-column: span 3; }
 .stats-grid div { background: var(--card); padding: 12px 8px; text-align: center; }
 .stats-grid b { display: block; font: 36px/1 var(--display); font-variant-numeric: tabular-nums; }
 .stats-grid small { color: var(--muted); font-size: 12px; font-weight: 600; }
