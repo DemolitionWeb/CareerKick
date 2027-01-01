@@ -105,6 +105,13 @@ const POSITION_FIX = {
   Q287815: "FW" // Royston Drenthe: ala, su Wikidata risulta solo "portiere"
 };
 
+// nomi di club sbagliati o manomessi su Wikidata, corretti a mano (id Wikidata → nome inglese)
+const CLUB_NAME_FIX = {
+  Q812723: "Al-Nasr", // Dubai: il nome inglese era "Alshariqa", un altro club
+  Q2469894: "Barracas Central", // il nome inglese era stato cambiato in "Real Madrid"
+  Q5969828: "Lanceros Boyacá" // primo club di Falcao: il nome inglese era stato cambiato in "Gimnasia de la plata"
+};
+
 export function mainPosition(codes) {
   if (!codes?.size) return null;
   for (const c of ["FW", "MF", "DF"]) if (codes.has(c)) return c;
@@ -398,6 +405,7 @@ async function main() {
     for (const r of labels) (clubs[qid(r.team.value)] ??= {})[r.label["xml:lang"]] = shortName(r.label.value);
     // "mul" vale per tutte le lingue: fa da nome inglese quando quello manca, che è il nome di riserva del gioco
     for (const q of batch) if (clubs[q]?.mul) { clubs[q].en ??= clubs[q].mul; delete clubs[q].mul; }
+    for (const q of batch) if (CLUB_NAME_FIX[q]) (clubs[q] ??= {}).en = CLUB_NAME_FIX[q];
     const leagues = await sparql(`
       SELECT ?team ?league WHERE { VALUES ?team { ${values} } ?team wdt:P118 ?league }`);
     for (const r of leagues) {
