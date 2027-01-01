@@ -91,11 +91,14 @@
     // l'uscita manca solo nell'ultimo periodo e vuol dire "ancora lì" oppure "data ignota" (spesso per chi si è ritirato):
     // "a oggi" solo se il periodo è recente o il giocatore ha l'età per giocare ancora
     const open = last.to == null && (last.from >= CUR_YEAR - 4 || p.b >= CUR_YEAR - 36);
-    const stop = (s) => s.to ?? (s === last && open ? CUR_YEAR : s.from + 1);
-    const span = (from, to, isOpen) => (to == null ? `${from}–${isOpen ? t("today") : ""}` : to === from ? `${from}` : `${from}–${to}`);
+    // uscita ignota: le presenze dicono quante stagioni sono almeno passate (Neuer al Bayern dal 2011: 393 presenze non
+    // stanno in un anno, e senza questo conto "casa sua" risultava lo Schalke)
+    const seasons = (s) => Math.max(1, Math.floor((s.apps || 0) / 38));
+    const stop = (s) => s.to ?? (s === last && open ? CUR_YEAR : Math.min(CUR_YEAR, s.from + seasons(s)));
+    const span = (from, to, isOpen) => (to == null ? (isOpen ? `${from}–${t("today")}` : t("whenFrom", { a: from })) : to === from ? `${from}` : `${from}–${to}`);
     // anno di uscita da mostrare: resta vuoto ("a oggi") solo per l'ultimo periodo ancora aperto; se l'uscita è ignota
-    // (spesso giocatori ritirati) vale l'anno di arrivo, altrimenti l'indizio mostrerebbe "2006–" senza fine
-    const shownTo = (s) => s.to ?? (s === last && open ? null : s.from);
+    // (spesso giocatori ritirati) vale l'anno di arrivo, o "dal 2011" se le presenze coprono più stagioni
+    const shownTo = (s) => s.to ?? ((s === last && open) || seasons(s) > 1 ? null : s.from);
 
     // per club: anni e presenze sommati sui vari periodi; un ritorno conta come periodo nuovo solo dopo un distacco
     // (prestito e riscatto di seguito restano un periodo unico)
@@ -112,7 +115,7 @@
     const clubs = [...byClub.values()];
     const countries = [...new Set(st.map((s) => countryOf(s.id)).filter(Boolean))];
     const first = Math.min(...st.map((s) => s.from));
-    const end = Math.max(...st.map((s) => s.to ?? s.from));
+    const end = Math.max(...st.map((s) => shownTo(s) ?? stop(s)));
     const rnd = mulberry32(hash("whoami-" + p.q));
     const years = Math.max(1, (open ? CUR_YEAR : end) - first), n = clubs.length, c = countries.length;
     const yearsOf = (s) => t(s.to == null ? "whenFrom" : s.to === s.from ? "whenIn" : "whenRange", { a: s.from, b: s.to });
